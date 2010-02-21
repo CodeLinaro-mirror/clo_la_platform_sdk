@@ -21,12 +21,16 @@ import com.android.sdklib.internal.repository.AddonPackage;
 import com.android.sdklib.internal.repository.Archive;
 import com.android.sdklib.internal.repository.DocPackage;
 import com.android.sdklib.internal.repository.ExtraPackage;
+import com.android.sdklib.internal.repository.IMinApiLevelDependency;
+import com.android.sdklib.internal.repository.IMinToolsDependency;
 import com.android.sdklib.internal.repository.IPackageVersion;
+import com.android.sdklib.internal.repository.IPlatformDependency;
 import com.android.sdklib.internal.repository.MinToolsPackage;
 import com.android.sdklib.internal.repository.Package;
 import com.android.sdklib.internal.repository.PlatformPackage;
 import com.android.sdklib.internal.repository.RepoSource;
 import com.android.sdklib.internal.repository.RepoSources;
+import com.android.sdklib.internal.repository.SamplePackage;
 import com.android.sdklib.internal.repository.ToolPackage;
 import com.android.sdklib.internal.repository.Package.UpdateInfo;
 
@@ -47,7 +51,7 @@ class UpdaterLogic {
      * Compute which packages to install by taking the user selection
      * and adding dependent packages as needed.
      *
-     * When the user doesn't provide a selection, looks at local package to find
+     * When the user doesn't provide a selection, looks at local packages to find
      * those that can be updated and compute dependencies too.
      */
     public ArrayList<ArchiveInfo> computeUpdates(
@@ -59,8 +63,11 @@ class UpdaterLogic {
         ArrayList<Package> remotePkgs = new ArrayList<Package>();
         RepoSource[] remoteSources = sources.getSources();
 
+        // Create ArchiveInfos out of local (installed) packages.
+        ArchiveInfo[] localArchives = createLocalArchives(localPkgs);
+
         if (selectedArchives == null) {
-            selectedArchives = findUpdates(localPkgs, remotePkgs, remoteSources);
+            selectedArchives = findUpdates(localArchives, remotePkgs, remoteSources);
         }
 
         for (Archive a : selectedArchives) {
@@ -69,7 +76,7 @@ class UpdaterLogic {
                     selectedArchives,
                     remotePkgs,
                     remoteSources,
-                    localPkgs,
+                    localArchives,
                     false /*automated*/);
         }
 
@@ -77,15 +84,19 @@ class UpdaterLogic {
     }
 
     /**
-     * Finds new platforms that the user does not have in his/her local SDK
+     * Finds new packages that the user does not have in his/her local SDK
      * and adds them to the list of archives to install.
      */
     public void addNewPlatforms(ArrayList<ArchiveInfo> archives,
             RepoSources sources,
             Package[] localPkgs) {
 
+        // Create ArchiveInfos out of local (installed) packages.
+        ArchiveInfo[] localArchives = createLocalArchives(localPkgs);
+
         // Find the highest platform installed
         float currentPlatformScore = 0;
+        float currentSampleScore = 0;
         float currentAddonScore = 0;
         float currentDocScore = 0;
         HashMap<String, Float> currentExtraScore = new HashMap<String, Float>();
@@ -93,7 +104,7 @@ class UpdaterLogic {
             int rev = p.getRevision();
             int api = 0;
             boolean isPreview = false;
-            if (p instanceof  IPackageVersion) {
+            if (p instanceof IPackageVersion) {
                 AndroidVersion vers = ((IPackageVersion) p).getVersion();
                 api = vers.getApiLevel();
                 isPreview = vers.isPreview();
@@ -106,6 +117,8 @@ class UpdaterLogic {
 
             if (p instanceof PlatformPackage) {
                 currentPlatformScore = Math.max(currentPlatformScore, score);
+            } else if (p instanceof SamplePackage) {
+                currentSampleScore = Math.max(currentSampleScore, score);
             } else if (p instanceof AddonPackage) {
                 currentAddonScore = Math.max(currentAddonScore, score);
             } else if (p instanceof ExtraPackage) {
@@ -136,6 +149,8 @@ class UpdaterLogic {
             boolean shouldAdd = false;
             if (p instanceof PlatformPackage) {
                 shouldAdd = score > currentPlatformScore;
+            } else if (p instanceof SamplePackage) {
+                shouldAdd = score > currentSampleScore;
             } else if (p instanceof AddonPackage) {
                 shouldAdd = score > currentAddonScore;
             } else if (p instanceof ExtraPackage) {
@@ -159,7 +174,7 @@ class UpdaterLogic {
                                 null /*selectedArchives*/,
                                 remotePkgs,
                                 remoteSources,
-                                localPkgs,
+                                localArchives,
                                 true /*automated*/);
                     }
                 }
@@ -175,25 +190,61 @@ class UpdaterLogic {
                             null /*selectedArchives*/,
                             remotePkgs,
                             remoteSources,
-                            localPkgs,
+                            localArchives,
                             true /*automated*/);
                 }
             }
         }
+    }
 
+    /**
+     * Create a array of {@link ArchiveInfo} based on all local (already installed)
+     * packages. The array is always non-null but may be empty.
+     * <p/>
+     * The local {@link ArchiveInfo} are guaranteed to have one non-null archive
+     * that you can retrieve using {@link ArchiveInfo#getNewArchive()}.
+     */
+    protected ArchiveInfo[] createLocalArchives(Package[] localPkgs) {
+
+        if (localPkgs != null) {
+            ArrayList<ArchiveInfo> list = new ArrayList<ArchiveInfo>();
+            for (Package p : localPkgs) {
+                // Only accept packages that have one compatible archive.
+                // Local package should have 1 and only 1 compatible archive anyway.
+                for (Archive a : p.getArchives()) {
+                    if (a != null && a.isCompatible()) {
+                        // We create an "installed" archive info to wrap the local package.
+                        // Note that dependencies are not computed since right now we don't
+                        // deal with more than one level of dependencies and installed archives
+                        // are deemed implicitly accepted anyway.
+                        list.add(new LocalArchiveInfo(a));
+                    }
+                }
+            }
+
+            return list.toArray(new ArchiveInfo[list.size()]);
+        }
+
+        return new ArchiveInfo[0];
     }
 
     /**
      * Find suitable updates to all current local packages.
      */
-    private Collection<Archive> findUpdates(Package[] localPkgs,
+    private Collection<Archive> findUpdates(ArchiveInfo[] localArchives,
             ArrayList<Package> remotePkgs,
             RepoSource[] remoteSources) {
         ArrayList<Archive> updates = new ArrayList<Archive>();
 
         fetchRemotePackages(remotePkgs, remoteSources);
 
-        for (Package localPkg : localPkgs) {
+        for (ArchiveInfo ai : localArchives) {
+            Archive na = ai.getNewArchive();
+            if (na == null) {
+                continue;
+            }
+            Package localPkg = na.getParentPackage();
+
             for (Package remotePkg : remotePkgs) {
                 if (localPkg.canBeUpdatedBy(remotePkg) == UpdateInfo.UPDATE) {
                     // Found a suitable update. Only accept the remote package
@@ -217,32 +268,37 @@ class UpdaterLogic {
             Collection<Archive> selectedArchives,
             ArrayList<Package> remotePkgs,
             RepoSource[] remoteSources,
-            Package[] localPkgs,
+            ArchiveInfo[] localArchives,
             boolean automated) {
         Package p = archive.getParentPackage();
 
         // Is this an update?
         Archive updatedArchive = null;
-        for (Package lp : localPkgs) {
-            assert lp.getArchives().length == 1;
-            if (lp.getArchives().length > 0 && lp.canBeUpdatedBy(p) == UpdateInfo.UPDATE) {
-                updatedArchive = lp.getArchives()[0];
+        for (ArchiveInfo ai : localArchives) {
+            Archive a = ai.getNewArchive();
+            if (a != null) {
+                Package lp = a.getParentPackage();
+
+                if (lp.canBeUpdatedBy(p) == UpdateInfo.UPDATE) {
+                    updatedArchive = a;
+                }
             }
         }
 
-        // find dependencies
-        ArchiveInfo dep = findDependency(p,
+        // Find dependencies
+        ArchiveInfo[] deps = findDependency(p,
                 outArchives,
                 selectedArchives,
                 remotePkgs,
                 remoteSources,
-                localPkgs);
+                localArchives);
 
         // Make sure it's not a dup
         ArchiveInfo ai = null;
 
         for (ArchiveInfo ai2 : outArchives) {
-            if (ai2.getNewArchive().getParentPackage().sameItemAs(archive.getParentPackage())) {
+            Archive a2 = ai2.getNewArchive();
+            if (a2 != null && a2.getParentPackage().sameItemAs(archive.getParentPackage())) {
                 ai = ai2;
                 break;
             }
@@ -250,52 +306,89 @@ class UpdaterLogic {
 
         if (ai == null) {
             ai = new ArchiveInfo(
-                archive, //newArchive
+                archive,        //newArchive
                 updatedArchive, //replaced
-                dep //dependsOn
+                deps            //dependsOn
                 );
             outArchives.add(ai);
         }
 
-        if (dep != null) {
-            dep.addDependencyFor(ai);
+        if (deps != null) {
+            for (ArchiveInfo d : deps) {
+                d.addDependencyFor(ai);
+            }
         }
 
         return ai;
     }
 
-    private ArchiveInfo findDependency(Package pkg,
+    /**
+     * Resolves dependencies for a given package.
+     *
+     * Returns null if no dependencies were found.
+     * Otherwise return an array of {@link ArchiveInfo}, which is guaranteed to have
+     * at least size 1 and contain no null elements.
+     */
+    private ArchiveInfo[] findDependency(Package pkg,
             ArrayList<ArchiveInfo> outArchives,
             Collection<Archive> selectedArchives,
             ArrayList<Package> remotePkgs,
             RepoSource[] remoteSources,
-            Package[] localPkgs) {
+            ArchiveInfo[] localArchives) {
 
         // Current dependencies can be:
         // - addon: *always* depends on platform of same API level
         // - platform: *might* depends on tools of rev >= min-tools-rev
+        // - extra: *might* depends on platform with api >= min-api-level
 
-        if (pkg instanceof AddonPackage) {
-            AddonPackage addon = (AddonPackage) pkg;
+        ArrayList<ArchiveInfo> list = new ArrayList<ArchiveInfo>();
 
-            return findPlatformDependency(
-                    addon,
+        if (pkg instanceof IPlatformDependency) {
+            ArchiveInfo ai = findPlatformDependency(
+                    (IPlatformDependency) pkg,
                     outArchives,
                     selectedArchives,
                     remotePkgs,
                     remoteSources,
-                    localPkgs);
+                    localArchives);
 
-        } else if (pkg instanceof MinToolsPackage) {
-            MinToolsPackage platformOrExtra = (MinToolsPackage) pkg;
+            if (ai != null) {
+                list.add(ai);
+            }
+        }
 
-            return findToolsDependency(
-                    platformOrExtra,
+        if (pkg instanceof IMinToolsDependency) {
+
+            ArchiveInfo ai = findToolsDependency(
+                    (IMinToolsDependency) pkg,
                     outArchives,
                     selectedArchives,
                     remotePkgs,
                     remoteSources,
-                    localPkgs);
+                    localArchives);
+
+            if (ai != null) {
+                list.add(ai);
+            }
+        }
+
+        if (pkg instanceof IMinApiLevelDependency) {
+
+            ArchiveInfo ai = findMinApiLevelDependency(
+                    (IMinApiLevelDependency) pkg,
+                    outArchives,
+                    selectedArchives,
+                    remotePkgs,
+                    remoteSources,
+                    localArchives);
+
+            if (ai != null) {
+                list.add(ai);
+            }
+        }
+
+        if (list.size() > 0) {
+            return list.toArray(new ArchiveInfo[list.size()]);
         }
 
         return null;
@@ -309,38 +402,45 @@ class UpdaterLogic {
      * Finds the tools dependency. If found, add it to the list of things to install.
      * Returns the archive info dependency, if any.
      */
-    protected ArchiveInfo findToolsDependency(MinToolsPackage platformOrExtra,
+    protected ArchiveInfo findToolsDependency(
+            IMinToolsDependency pkg,
             ArrayList<ArchiveInfo> outArchives,
             Collection<Archive> selectedArchives,
             ArrayList<Package> remotePkgs,
             RepoSource[] remoteSources,
-            Package[] localPkgs) {
+            ArchiveInfo[] localArchives) {
         // This is the requirement to match.
-        int rev = platformOrExtra.getMinToolsRevision();
+        int rev = pkg.getMinToolsRevision();
 
         if (rev == MinToolsPackage.MIN_TOOLS_REV_NOT_SPECIFIED) {
             // Well actually there's no requirement.
             return null;
         }
 
-        // First look in local packages.
-        for (Package p : localPkgs) {
-            if (p instanceof ToolPackage) {
-                if (((ToolPackage) p).getRevision() >= rev) {
-                    // We found one already installed. We don't report this dependency
-                    // as the UI only cares about resolving "newly added dependencies".
-                    return null;
+        // First look in locally installed packages.
+        for (ArchiveInfo ai : localArchives) {
+            Archive a = ai.getNewArchive();
+            if (a != null) {
+                Package p = a.getParentPackage();
+                if (p instanceof ToolPackage) {
+                    if (((ToolPackage) p).getRevision() >= rev) {
+                        // We found one already installed.
+                        return ai;
+                    }
                 }
             }
         }
 
         // Look in archives already scheduled for install
         for (ArchiveInfo ai : outArchives) {
-            Package p = ai.getNewArchive().getParentPackage();
-            if (p instanceof ToolPackage) {
-                if (((ToolPackage) p).getRevision() >= rev) {
-                    // The dependency is already scheduled for install, nothing else to do.
-                    return ai;
+            Archive a = ai.getNewArchive();
+            if (a != null) {
+                Package p = a.getParentPackage();
+                if (p instanceof ToolPackage) {
+                    if (((ToolPackage) p).getRevision() >= rev) {
+                        // The dependency is already scheduled for install, nothing else to do.
+                        return ai;
+                    }
                 }
             }
         }
@@ -352,8 +452,12 @@ class UpdaterLogic {
                 if (p instanceof ToolPackage) {
                     if (((ToolPackage) p).getRevision() >= rev) {
                         // It's not already in the list of things to install, so add it now
-                        return insertArchive(a, outArchives,
-                                selectedArchives, remotePkgs, remoteSources, localPkgs,
+                        return insertArchive(a,
+                                outArchives,
+                                selectedArchives,
+                                remotePkgs,
+                                remoteSources,
+                                localArchives,
                                 true /*automated*/);
                     }
                 }
@@ -369,8 +473,12 @@ class UpdaterLogic {
                     // first compatible archive we can find.
                     for (Archive a : p.getArchives()) {
                         if (a.isCompatible()) {
-                            return insertArchive(a, outArchives,
-                                    selectedArchives, remotePkgs, remoteSources, localPkgs,
+                            return insertArchive(a,
+                                    outArchives,
+                                    selectedArchives,
+                                    remotePkgs,
+                                    remoteSources,
+                                    localArchives,
                                     true /*automated*/);
                         }
                     }
@@ -378,48 +486,56 @@ class UpdaterLogic {
             }
         }
 
-        // We end up here if nothing matches. We don't have a good tools to match.
-        // Seriously, that can't happens unless we totally screwed our repo manifest.
-        // We'll let this one go through anyway.
-        return null;
+        // We end up here if nothing matches. We don't have a good platform to match.
+        // We need to indicate this extra depends on a missing platform archive
+        // so that it can be impossible to install later on.
+        return new MissingToolArchiveInfo(rev);
     }
 
     /**
-     * Resolves dependencies on platform.
+     * Resolves dependencies on platform for an addon.
      *
-     * An addon depends on having a platform with the same API version.
+     * An addon depends on having a platform with the same API level.
+     *
      * Finds the platform dependency. If found, add it to the list of things to install.
      * Returns the archive info dependency, if any.
      */
-    protected ArchiveInfo findPlatformDependency(AddonPackage addon,
+    protected ArchiveInfo findPlatformDependency(
+            IPlatformDependency pkg,
             ArrayList<ArchiveInfo> outArchives,
             Collection<Archive> selectedArchives,
             ArrayList<Package> remotePkgs,
             RepoSource[] remoteSources,
-            Package[] localPkgs) {
+            ArchiveInfo[] localArchives) {
         // This is the requirement to match.
-        AndroidVersion v = addon.getVersion();
+        AndroidVersion v = pkg.getVersion();
 
         // Find a platform that would satisfy the requirement.
 
-        // First look in local packages.
-        for (Package p : localPkgs) {
-            if (p instanceof PlatformPackage) {
-                if (v.equals(((PlatformPackage) p).getVersion())) {
-                    // We found one already installed. We don't report this dependency
-                    // as the UI only cares about resolving "newly added dependencies".
-                    return null;
+        // First look in locally installed packages.
+        for (ArchiveInfo ai : localArchives) {
+            Archive a = ai.getNewArchive();
+            if (a != null) {
+                Package p = a.getParentPackage();
+                if (p instanceof PlatformPackage) {
+                    if (v.equals(((PlatformPackage) p).getVersion())) {
+                        // We found one already installed.
+                        return ai;
+                    }
                 }
             }
         }
 
         // Look in archives already scheduled for install
         for (ArchiveInfo ai : outArchives) {
-            Package p = ai.getNewArchive().getParentPackage();
-            if (p instanceof PlatformPackage) {
-                if (v.equals(((PlatformPackage) p).getVersion())) {
-                    // The dependency is already scheduled for install, nothing else to do.
-                    return ai;
+            Archive a = ai.getNewArchive();
+            if (a != null) {
+                Package p = a.getParentPackage();
+                if (p instanceof PlatformPackage) {
+                    if (v.equals(((PlatformPackage) p).getVersion())) {
+                        // The dependency is already scheduled for install, nothing else to do.
+                        return ai;
+                    }
                 }
             }
         }
@@ -431,8 +547,12 @@ class UpdaterLogic {
                 if (p instanceof PlatformPackage) {
                     if (v.equals(((PlatformPackage) p).getVersion())) {
                         // It's not already in the list of things to install, so add it now
-                        return insertArchive(a, outArchives,
-                                selectedArchives, remotePkgs, remoteSources, localPkgs,
+                        return insertArchive(a,
+                                outArchives,
+                                selectedArchives,
+                                remotePkgs,
+                                remoteSources,
+                                localArchives,
                                 true /*automated*/);
                     }
                 }
@@ -448,8 +568,12 @@ class UpdaterLogic {
                     // first compatible archive we can find.
                     for (Archive a : p.getArchives()) {
                         if (a.isCompatible()) {
-                            return insertArchive(a, outArchives,
-                                    selectedArchives, remotePkgs, remoteSources, localPkgs,
+                            return insertArchive(a,
+                                    outArchives,
+                                    selectedArchives,
+                                    remotePkgs,
+                                    remoteSources,
+                                    localArchives,
                                     true /*automated*/);
                         }
                     }
@@ -458,11 +582,129 @@ class UpdaterLogic {
         }
 
         // We end up here if nothing matches. We don't have a good platform to match.
-        // Seriously, that can't happens unless the repository contains a bogus addon
-        // entry that does not match any existing platform API level.
-        // It's conceivable that a 3rd part addon repo might have error, in which case
-        // we'll let this one go through anyway.
-        return null;
+        // We need to indicate this addon depends on a missing platform archive
+        // so that it can be impossible to install later on.
+        return new MissingPlatformArchiveInfo(pkg.getVersion());
+    }
+
+    /**
+     * Resolves platform dependencies for extras.
+     * An extra depends on having a platform with a minimun API level.
+     *
+     * We try to return the highest API level available above the specified minimum.
+     * Note that installed packages have priority so if one installed platform satisfies
+     * the dependency, we'll use it even if there's a higher API platform available but
+     * not installed yet.
+     *
+     * Finds the platform dependency. If found, add it to the list of things to install.
+     * Returns the archive info dependency, if any.
+     */
+    protected ArchiveInfo findMinApiLevelDependency(
+            IMinApiLevelDependency pkg,
+            ArrayList<ArchiveInfo> outArchives,
+            Collection<Archive> selectedArchives,
+            ArrayList<Package> remotePkgs,
+            RepoSource[] remoteSources,
+            ArchiveInfo[] localArchives) {
+
+        int api = pkg.getMinApiLevel();
+
+        if (api == ExtraPackage.MIN_API_LEVEL_NOT_SPECIFIED) {
+            return null;
+        }
+
+        // Find a platform that would satisfy the requirement.
+
+        // First look in locally installed packages.
+        for (ArchiveInfo ai : localArchives) {
+            Archive a = ai.getNewArchive();
+            if (a != null) {
+                Package p = a.getParentPackage();
+                if (p instanceof PlatformPackage) {
+                    if (((PlatformPackage) p).getVersion().isGreaterOrEqualThan(api)) {
+                        // We found one already installed.
+                        return ai;
+                    }
+                }
+            }
+        }
+
+        // Look in archives already scheduled for install
+        int foundApi = 0;
+        ArchiveInfo foundAi = null;
+
+        for (ArchiveInfo ai : outArchives) {
+            Archive a = ai.getNewArchive();
+            if (a != null) {
+                Package p = a.getParentPackage();
+                if (p instanceof PlatformPackage) {
+                    if (((PlatformPackage) p).getVersion().isGreaterOrEqualThan(api)) {
+                        if (api > foundApi) {
+                            foundApi = api;
+                            foundAi = ai;
+                        }
+                    }
+                }
+            }
+        }
+
+        if (foundAi != null) {
+            // The dependency is already scheduled for install, nothing else to do.
+            return foundAi;
+        }
+
+        // Otherwise look in the selected archives *or* available remote packages
+        // and takes the best out of the two sets.
+        foundApi = 0;
+        Archive foundArchive = null;
+        if (selectedArchives != null) {
+            for (Archive a : selectedArchives) {
+                Package p = a.getParentPackage();
+                if (p instanceof PlatformPackage) {
+                    if (((PlatformPackage) p).getVersion().isGreaterOrEqualThan(api)) {
+                        if (api > foundApi) {
+                            foundApi = api;
+                            foundArchive = a;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Finally nothing matched, so let's look at all available remote packages
+        fetchRemotePackages(remotePkgs, remoteSources);
+        for (Package p : remotePkgs) {
+            if (p instanceof PlatformPackage) {
+                if (((PlatformPackage) p).getVersion().isGreaterOrEqualThan(api)) {
+                    if (api > foundApi) {
+                        // It's not already in the list of things to install, so add the
+                        // first compatible archive we can find.
+                        for (Archive a : p.getArchives()) {
+                            if (a.isCompatible()) {
+                                foundApi = api;
+                                foundArchive = a;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (foundArchive != null) {
+            // It's not already in the list of things to install, so add it now
+            return insertArchive(foundArchive,
+                    outArchives,
+                    selectedArchives,
+                    remotePkgs,
+                    remoteSources,
+                    localArchives,
+                    true /*automated*/);
+        }
+
+        // We end up here if nothing matches. We don't have a good platform to match.
+        // We need to indicate this extra depends on a missing platform archive
+        // so that it can be impossible to install later on.
+        return new MissingPlatformArchiveInfo(new AndroidVersion(api, null /*codename*/));
     }
 
     /** Fetch all remote packages only if really needed. */
@@ -487,4 +729,117 @@ class UpdaterLogic {
         }
     }
 
+
+    /**
+     * A {@link LocalArchiveInfo} is an {@link ArchiveInfo} that wraps an already installed
+     * "local" package/archive.
+     * <p/>
+     * In this case, the "new Archive" is still expected to be non null and the
+     * "replaced Archive" isnull. Installed archives are always accepted and never
+     * rejected.
+     * <p/>
+     * Dependencies are not set.
+     */
+    private static class LocalArchiveInfo extends ArchiveInfo {
+
+        public LocalArchiveInfo(Archive localArchive) {
+            super(localArchive, null /*replaced*/, null /*dependsOn*/);
+        }
+
+        /** Installed archives are always accepted. */
+        @Override
+        public boolean isAccepted() {
+            return true;
+        }
+
+        /** Installed archives are never rejected. */
+        @Override
+        public boolean isRejected() {
+            return false;
+        }
+    }
+
+    /**
+     * A {@link MissingPlatformArchiveInfo} is an {@link ArchiveInfo} that represents a
+     * package/archive that we <em>really</em> need as a dependency but that we don't have.
+     * <p/>
+     * This is currently used for addons and extras in case we can't find a matching base platform.
+     * <p/>
+     * This kind of archive has specific properties: the new archive to install is null,
+     * there are no dependencies and no archive is being replaced. The info can never be
+     * accepted and is always rejected.
+     */
+    private static class MissingPlatformArchiveInfo extends ArchiveInfo {
+
+        private final AndroidVersion mVersion;
+
+        /**
+         * Constructs a {@link MissingPlatformArchiveInfo} that will indicate the
+         * given platform version is missing.
+         */
+        public MissingPlatformArchiveInfo(AndroidVersion version) {
+            super(null /*newArchive*/, null /*replaced*/, null /*dependsOn*/);
+            mVersion = version;
+        }
+
+        /** Missing archives are never accepted. */
+        @Override
+        public boolean isAccepted() {
+            return false;
+        }
+
+        /** Missing archives are always rejected. */
+        @Override
+        public boolean isRejected() {
+            return true;
+        }
+
+        @Override
+        public String getShortDescription() {
+            return String.format("Missing SDK Platform Android%1$s, API %2$d",
+                    mVersion.isPreview() ? " Preview" : "",
+                    mVersion.getApiLevel());
+        }
+    }
+
+    /**
+     * A {@link MissingToolArchiveInfo} is an {@link ArchiveInfo} that represents a
+     * package/archive that we <em>really</em> need as a dependency but that we don't have.
+     * <p/>
+     * This is currently used for extras in case we can't find a matching tool revision.
+     * <p/>
+     * This kind of archive has specific properties: the new archive to install is null,
+     * there are no dependencies and no archive is being replaced. The info can never be
+     * accepted and is always rejected.
+     */
+    private static class MissingToolArchiveInfo extends ArchiveInfo {
+
+        private final int mRevision;
+
+        /**
+         * Constructs a {@link MissingPlatformArchiveInfo} that will indicate the
+         * given platform version is missing.
+         */
+        public MissingToolArchiveInfo(int revision) {
+            super(null /*newArchive*/, null /*replaced*/, null /*dependsOn*/);
+            mRevision = revision;
+        }
+
+        /** Missing archives are never accepted. */
+        @Override
+        public boolean isAccepted() {
+            return false;
+        }
+
+        /** Missing archives are always rejected. */
+        @Override
+        public boolean isRejected() {
+            return true;
+        }
+
+        @Override
+        public String getShortDescription() {
+            return String.format("Missing Android SDK Tools, revision %1$d", mRevision);
+        }
+    }
 }

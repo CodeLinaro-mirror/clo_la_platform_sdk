@@ -19,8 +19,8 @@ package com.android.ide.eclipse.adt.internal.editors.layout;
 import com.android.ide.eclipse.adt.internal.editors.layout.parts.ElementCreateCommand;
 import com.android.ide.eclipse.adt.internal.editors.uimodel.UiDocumentNode;
 import com.android.ide.eclipse.adt.internal.editors.uimodel.UiElementNode;
-import com.android.ide.eclipse.adt.internal.resources.configurations.FolderConfiguration;
 
+import org.eclipse.core.resources.IFile;
 import org.eclipse.gef.ui.parts.SelectionSynchronizer;
 import org.eclipse.swt.dnd.Clipboard;
 import org.eclipse.ui.IEditorPart;
@@ -33,15 +33,33 @@ import org.eclipse.ui.IEditorPart;
 public interface IGraphicalLayoutEditor extends IEditorPart {
 
     /**
-     * Sets the UI for the edition of a new file.
-     * @param configuration the configuration of the new file.
+     * Opens and initialize the editor with a new file.
+     * @param file the file being edited.
      */
-    abstract void editNewFile(FolderConfiguration configuration);
+    abstract void openFile(IFile file);
 
     /**
-     * Reloads this editor, by getting the new model from the {@link LayoutEditor}.
+     * Resets the editor with a replacement file.
+     * @param file the replacement file.
      */
-    abstract void reloadEditor();
+    abstract void replaceFile(IFile file);
+
+    /**
+     * Resets the editor with a replacement file coming from a config change in the config
+     * selector.
+     * @param file the replacement file.
+     */
+    abstract void changeFileOnNewConfig(IFile file);
+
+    /**
+     * Responds to a target change for the project of the edited file
+     */
+    abstract void onTargetChange();
+
+    /**
+     * Responds to an SDK reload/change.
+     */
+    abstract void onSdkChange();
 
     /**
      * Callback for XML model changed. Only update/recompute the layout if the editor is visible
@@ -81,7 +99,4 @@ public interface IGraphicalLayoutEditor extends IEditorPart {
     abstract LayoutEditor getLayoutEditor();
 
     abstract Clipboard getClipboard();
-
-    abstract void reloadConfigurationUi(boolean notifyListener);
-
 }

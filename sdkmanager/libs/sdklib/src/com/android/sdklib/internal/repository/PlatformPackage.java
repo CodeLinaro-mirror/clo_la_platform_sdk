@@ -35,7 +35,7 @@ import java.util.Properties;
  */
 public class PlatformPackage extends MinToolsPackage implements IPackageVersion {
 
-    protected static final String PROP_VERSION       = "Platform.Version";      //$NON-NLS-1$
+    public static final String PROP_VERSION       = "Platform.Version";      //$NON-NLS-1$
 
     /** The package version, for platform, add-on and doc packages. */
     private final AndroidVersion mVersion;
@@ -97,10 +97,6 @@ public class PlatformPackage extends MinToolsPackage implements IPackageVersion 
         if (mVersionName != null) {
             props.setProperty(PROP_VERSION, mVersionName);
         }
-
-        if (getMinToolsRevision() != MIN_TOOLS_REV_NOT_SPECIFIED) {
-            props.setProperty(PROP_MIN_TOOLS_REV, Integer.toString(getMinToolsRevision()));
-        }
     }
 
     /** Returns the version, a string, for platform packages. */
@@ -119,14 +115,16 @@ public class PlatformPackage extends MinToolsPackage implements IPackageVersion 
         String s;
 
         if (mVersion.isPreview()) {
-            s = String.format("SDK Platform Android %1$s Preview, revision %2$s",
+            s = String.format("SDK Platform Android %1$s Preview, revision %2$s%3$s",
                     getVersionName(),
-                    getRevision());
+                    getRevision(),
+                    isObsolete() ? " (Obsolete)" : "");
         } else {
-            s = String.format("SDK Platform Android %1$s, API %2$d, revision %3$s",
+            s = String.format("SDK Platform Android %1$s, API %2$d, revision %3$s%4$s",
                 getVersionName(),
                 mVersion.getApiLevel(),
-                getRevision());
+                getRevision(),
+                isObsolete() ? " (Obsolete)" : "");
         }
 
         return s;
@@ -146,7 +144,9 @@ public class PlatformPackage extends MinToolsPackage implements IPackageVersion 
         }
 
         if (s.indexOf("revision") == -1) {
-            s += String.format("\nRevision %1$d", getRevision());
+            s += String.format("\nRevision %1$d%2$s",
+                    getRevision(),
+                    isObsolete() ? " (Obsolete)" : "");
         }
 
         return s;
@@ -179,9 +179,23 @@ public class PlatformPackage extends MinToolsPackage implements IPackageVersion 
         }
 
         File platforms = new File(osSdkRoot, SdkConstants.FD_PLATFORMS);
-        File folder = new File(platforms, String.format("android-%s", getVersionName())); //$NON-NLS-1$
+        File folder = new File(platforms,
+                String.format("android-%s", getVersion().getApiString())); //$NON-NLS-1$
 
         return folder;
+    }
+
+    /**
+     * Makes sure the base /platforms folder exists before installing.
+     */
+    @Override
+    public void preInstallHook(String osSdkRoot, Archive archive) {
+        super.preInstallHook(osSdkRoot, archive);
+
+        File platformsRoot = new File(osSdkRoot, SdkConstants.FD_PLATFORMS);
+        if (!platformsRoot.isDirectory()) {
+            platformsRoot.mkdir();
+        }
     }
 
     @Override

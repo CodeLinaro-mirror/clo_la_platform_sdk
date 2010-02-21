@@ -36,7 +36,6 @@ import java.util.Set;
  */
 public class LocalSdkParser {
 
-    static final String SOURCE_PROPERTIES = "source.properties";  //$NON-NLS-1$
     private Package[] mPackages;
 
     public LocalSdkParser() {
@@ -91,14 +90,33 @@ public class LocalSdkParser {
             visited.add(dir);
         }
 
-        // for platforms and add-ons, rely on the SdkManager parser
+        File samplesRoot = new File(osSdkRoot, SdkConstants.FD_SAMPLES);
+
+        // for platforms, add-ons and samples, rely on the SdkManager parser
         for(IAndroidTarget target : sdkManager.getTargets()) {
 
-            Properties props = parseProperties(new File(target.getLocation(), SOURCE_PROPERTIES));
+            Properties props = parseProperties(new File(target.getLocation(),
+                    SdkConstants.FN_SOURCE_PROP));
 
             try {
                 if (target.isPlatform()) {
                     pkg = new PlatformPackage(target, props);
+
+                    if (samplesRoot.isDirectory()) {
+                        // Get the samples dir for a platform if it is located in the new
+                        // root /samples dir. We purposely ignore "old" samples that are
+                        // located under the platform dir.
+                        File samplesDir = new File(target.getPath(IAndroidTarget.SAMPLES));
+                        if (samplesDir.exists() && samplesDir.getParentFile().equals(samplesRoot)) {
+                            Properties samplesProps = parseProperties(
+                                    new File(samplesDir, SdkConstants.FN_SOURCE_PROP));
+                            if (samplesProps != null) {
+                                SamplePackage pkg2 = new SamplePackage(target, samplesProps);
+                                packages.add(pkg2);
+                            }
+                            visited.add(samplesDir);
+                        }
+                    }
                 } else {
                     pkg = new AddonPackage(target, props);
                 }
@@ -112,26 +130,31 @@ public class LocalSdkParser {
             }
         }
 
-        scanExtra(osSdkRoot, visited, packages, log);
+        scanMissingSamples(osSdkRoot, visited, packages, log);
+        scanExtras(osSdkRoot, visited, packages, log);
 
         mPackages = packages.toArray(new Package[packages.size()]);
         return mPackages;
     }
 
     /**
-     * Find any other directory what we haven't successfully visited and
-     * assume they contain extra packages.
-     * @param log
+     * Find any other directory <em>at the top level</em> that hasn't been visited yet
+     * and assume they contain extra packages. This is <em>not</em> a recursive search.
      */
-    private void scanExtra(String osSdkRoot,
+    private void scanExtras(String osSdkRoot,
             HashSet<File> visited,
             ArrayList<Package> packages,
             ISdkLog log) {
         File root = new File(osSdkRoot);
+
+        if (!root.isDirectory()) {
+            // This should not happen. It makes listFiles() return null so let's avoid it.
+            return;
+        }
+
         for (File dir : root.listFiles()) {
             if (dir.isDirectory() && !visited.contains(dir)) {
-
-                Properties props = parseProperties(new File(dir, SOURCE_PROPERTIES));
+                Properties props = parseProperties(new File(dir, SdkConstants.FN_SOURCE_PROP));
                 if (props != null) {
                     try {
                         ExtraPackage pkg = new ExtraPackage(
@@ -150,7 +173,42 @@ public class LocalSdkParser {
                         // We only accept this as an extra package if it has a valid local path.
                         if (pkg.isPathValid()) {
                             packages.add(pkg);
+                            visited.add(dir);
                         }
+                    } catch (Exception e) {
+                        log.error(e, null);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Find any other sub-directories under the /samples root that hasn't been visited yet
+     * and assume they contain sample packages. This is <em>not</em> a recursive search.
+     * <p/>
+     * The use case is to find samples dirs under /samples when their target isn't loaded.
+     */
+    private void scanMissingSamples(String osSdkRoot,
+            HashSet<File> visited,
+            ArrayList<Package> packages,
+            ISdkLog log) {
+        File root = new File(osSdkRoot);
+        root = new File(root, SdkConstants.FD_SAMPLES);
+
+        if (!root.isDirectory()) {
+            // It makes listFiles() return null so let's avoid it.
+            return;
+        }
+
+        for (File dir : root.listFiles()) {
+            if (dir.isDirectory() && !visited.contains(dir)) {
+                Properties props = parseProperties(new File(dir, SdkConstants.FN_SOURCE_PROP));
+                if (props != null) {
+                    try {
+                        SamplePackage pkg = new SamplePackage(dir.getAbsolutePath(), props);
+                        packages.add(pkg);
+                        visited.add(dir);
                     } catch (Exception e) {
                         log.error(e, null);
                     }
@@ -165,7 +223,7 @@ public class LocalSdkParser {
      */
     private Package scanTools(File toolFolder, ISdkLog log) {
         // Can we find some properties?
-        Properties props = parseProperties(new File(toolFolder, SOURCE_PROPERTIES));
+        Properties props = parseProperties(new File(toolFolder, SdkConstants.FN_SOURCE_PROP));
 
         // We're not going to check that all tools are present. At the very least
         // we should expect to find adb, android and an emulator adapted to the current OS.
@@ -206,7 +264,7 @@ public class LocalSdkParser {
      */
     private Package scanDoc(File docFolder, ISdkLog log) {
         // Can we find some properties?
-        Properties props = parseProperties(new File(docFolder, SOURCE_PROPERTIES));
+        Properties props = parseProperties(new File(docFolder, SdkConstants.FN_SOURCE_PROP));
 
         // To start with, a doc folder should have an "index.html" to be acceptable.
         // We don't actually check the content of the file.

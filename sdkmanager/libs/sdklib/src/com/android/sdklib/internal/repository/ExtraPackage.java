@@ -31,9 +31,11 @@ import java.util.Properties;
 /**
  * Represents a extra XML node in an SDK repository.
  */
-public class ExtraPackage extends MinToolsPackage {
+public class ExtraPackage extends MinToolsPackage
+    implements IMinApiLevelDependency {
 
     private static final String PROP_PATH          = "Extra.Path";         //$NON-NLS-1$
+    private static final String PROP_MIN_API_LEVEL = "Extra.MinApiLevel";  //$NON-NLS-1$
 
     /**
      * The install folder name. It must be a single-segment path.
@@ -44,6 +46,12 @@ public class ExtraPackage extends MinToolsPackage {
     private final String mPath;
 
     /**
+     * The minimal API level required by this extra package, if > 0,
+     * or {@link #MIN_API_LEVEL_NOT_SPECIFIED} if there is no such requirement.
+     */
+    private final int mMinApiLevel;
+
+    /**
      * Creates a new tool package from the attributes and elements of the given XML node.
      * <p/>
      * This constructor should throw an exception if the package cannot be created.
@@ -52,6 +60,9 @@ public class ExtraPackage extends MinToolsPackage {
         super(source, packageNode, licenses);
 
         mPath = XmlParserUtils.getXmlString(packageNode, SdkRepository.NODE_PATH);
+
+        mMinApiLevel = XmlParserUtils.getXmlInt(packageNode, SdkRepository.NODE_MIN_API_LEVEL,
+                MIN_API_LEVEL_NOT_SPECIFIED);
     }
 
     /**
@@ -83,6 +94,9 @@ public class ExtraPackage extends MinToolsPackage {
 
         // The path argument comes before whatever could be in the properties
         mPath = path != null ? path : getProperty(props, PROP_PATH, path);
+
+        mMinApiLevel = Integer.parseInt(
+            getProperty(props, PROP_MIN_API_LEVEL, Integer.toString(MIN_API_LEVEL_NOT_SPECIFIED)));
     }
 
     /**
@@ -95,9 +109,17 @@ public class ExtraPackage extends MinToolsPackage {
 
         props.setProperty(PROP_PATH, mPath);
 
-        if (getMinToolsRevision() != MIN_TOOLS_REV_NOT_SPECIFIED) {
-            props.setProperty(PROP_MIN_TOOLS_REV, Integer.toString(getMinToolsRevision()));
+        if (getMinApiLevel() != MIN_API_LEVEL_NOT_SPECIFIED) {
+            props.setProperty(PROP_MIN_API_LEVEL, Integer.toString(getMinApiLevel()));
         }
+    }
+
+    /**
+     * Returns the minimal API level required by this extra package, if > 0,
+     * or {@link #MIN_API_LEVEL_NOT_SPECIFIED} if there is no such requirement.
+     */
+    public int getMinApiLevel() {
+        return mMinApiLevel;
     }
 
     /**
@@ -148,9 +170,10 @@ public class ExtraPackage extends MinToolsPackage {
             }
         }
 
-        String s = String.format("%1$s package, revision %2$d",
+        String s = String.format("%1$s package, revision %2$d%3$s",
                 name,
-                getRevision());
+                getRevision(),
+                isObsolete() ? " (Obsolete)" : "");
 
         return s;
     }
@@ -169,11 +192,17 @@ public class ExtraPackage extends MinToolsPackage {
         }
 
         if (s.indexOf("revision") == -1) {
-            s += String.format("\nRevision %1$d", getRevision());
+            s += String.format("\nRevision %1$d%2$s",
+                    getRevision(),
+                    isObsolete() ? " (Obsolete)" : "");
         }
 
         if (getMinToolsRevision() != MIN_TOOLS_REV_NOT_SPECIFIED) {
             s += String.format("\nRequires tools revision %1$d", getMinToolsRevision());
+        }
+
+        if (getMinApiLevel() != MIN_API_LEVEL_NOT_SPECIFIED) {
+            s += String.format("\nRequires SDK Platform Android API %1$s", getMinApiLevel());
         }
 
         return s;
