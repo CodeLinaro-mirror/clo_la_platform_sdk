@@ -191,7 +191,7 @@ final class PlatformTarget implements IAndroidTarget {
         return NO_USB_ID;
     }
 
-    public boolean isCompatibleBaseFor(IAndroidTarget target) {
+    public boolean canRunOn(IAndroidTarget target) {
         // basic test
         if (target == this) {
             return true;
@@ -265,5 +265,9 @@ final class PlatformTarget implements IAndroidTarget {
 
     void setSkins(String[] skins) {
         mSkins = skins;
+    }
+
+    void setSamplesPath(String osLocation) {
+        mPaths.put(SAMPLES, osLocation);
     }
 }

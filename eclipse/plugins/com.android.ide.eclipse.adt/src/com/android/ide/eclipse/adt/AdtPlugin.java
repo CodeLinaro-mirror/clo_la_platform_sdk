@@ -38,8 +38,8 @@ import com.android.ide.eclipse.adt.internal.resources.manager.ProjectResources;
 import com.android.ide.eclipse.adt.internal.resources.manager.ResourceFolder;
 import com.android.ide.eclipse.adt.internal.resources.manager.ResourceFolderType;
 import com.android.ide.eclipse.adt.internal.resources.manager.ResourceManager;
-import com.android.ide.eclipse.adt.internal.resources.manager.ResourceMonitor;
-import com.android.ide.eclipse.adt.internal.resources.manager.ResourceMonitor.IFileListener;
+import com.android.ide.eclipse.adt.internal.resources.manager.GlobalProjectMonitor;
+import com.android.ide.eclipse.adt.internal.resources.manager.GlobalProjectMonitor.IFileListener;
 import com.android.ide.eclipse.adt.internal.sdk.LoadStatus;
 import com.android.ide.eclipse.adt.internal.sdk.Sdk;
 import com.android.ide.eclipse.adt.internal.sdk.Sdk.ITargetChangeListener;
@@ -83,6 +83,7 @@ import org.eclipse.ui.IEditorDescriptor;
 import org.eclipse.ui.IEditorPart;
 import org.eclipse.ui.IWorkbench;
 import org.eclipse.ui.IWorkbenchPage;
+import org.eclipse.ui.IWorkbenchWindow;
 import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.console.ConsolePlugin;
 import org.eclipse.ui.console.IConsole;
@@ -101,6 +102,7 @@ import java.io.BufferedInputStream;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.PrintStream;
@@ -114,6 +116,7 @@ import java.util.List;
 /**
  * The activator class controls the plug-in life cycle
  */
+@SuppressWarnings("deprecation")
 public class AdtPlugin extends AbstractUIPlugin {
     /** The plug-in ID */
     public static final String PLUGIN_ID = "com.android.ide.eclipse.adt"; //$NON-NLS-1$
@@ -149,7 +152,7 @@ public class AdtPlugin extends AbstractUIPlugin {
      * Any access MUST be in a synchronized(mPostLoadProjectsToResolve) block */
     private final ArrayList<IJavaProject> mPostLoadProjectsToCheck = new ArrayList<IJavaProject>();
 
-    private ResourceMonitor mResourceMonitor;
+    private GlobalProjectMonitor mResourceMonitor;
     private ArrayList<ITargetChangeListener> mTargetChangeListeners =
             new ArrayList<ITargetChangeListener>();
 
@@ -221,7 +224,6 @@ public class AdtPlugin extends AbstractUIPlugin {
      * (non-Javadoc)
      * @see org.eclipse.ui.plugin.AbstractUIPlugin#start(org.osgi.framework.BundleContext)
      */
-    @SuppressWarnings("deprecation")
     @Override
     public void start(BundleContext context) throws Exception {
         super.start(context);
@@ -490,21 +492,10 @@ public class AdtPlugin extends AbstractUIPlugin {
      * @return null if the file could not be read
      */
     public static String readEmbeddedTextFile(String filepath) {
-        Bundle bundle = null;
-        synchronized (AdtPlugin.class) {
-            if (sPlugin != null) {
-                bundle = sPlugin.getBundle();
-            } else {
-                return null;
-            }
-        }
-
-        // attempt to get a file to one of the template.
         try {
-            URL url = bundle.getEntry(AndroidConstants.WS_SEP + filepath);
-            if (url != null) {
-                BufferedReader reader = new BufferedReader(
-                        new InputStreamReader(url.openStream()));
+            InputStream is = readEmbeddedFileAsStream(filepath);
+            if (is != null) {
+                BufferedReader reader = new BufferedReader(new InputStreamReader(is));
 
                 String line;
                 StringBuilder total = new StringBuilder(reader.readLine());
@@ -515,10 +506,8 @@ public class AdtPlugin extends AbstractUIPlugin {
 
                 return total.toString();
             }
-        } catch (MalformedURLException e) {
-            // we'll just return null.
         } catch (IOException e) {
-            // we'll just return null.
+            // we'll just return null;.
         }
 
         return null;
@@ -531,6 +520,36 @@ public class AdtPlugin extends AbstractUIPlugin {
      * @return null if the file could not be read
      */
     public static byte[] readEmbeddedFile(String filepath) {
+        try {
+            InputStream is = readEmbeddedFileAsStream(filepath);
+            if (is != null) {
+                // create a buffered reader to facilitate reading.
+                BufferedInputStream stream = new BufferedInputStream(is);
+
+                // get the size to read.
+                int avail = stream.available();
+
+                // create the buffer and reads it.
+                byte[] buffer = new byte[avail];
+                stream.read(buffer);
+
+                // and return.
+                return buffer;
+            }
+        } catch (IOException e) {
+            // we'll just return null;.
+        }
+
+        return null;
+    }
+
+    /**
+     * Reads and returns the content of a binary file embedded in the plugin jar
+     * file.
+     * @param filepath the file path to the text file
+     * @return null if the file could not be read
+     */
+    public static InputStream readEmbeddedFileAsStream(String filepath) {
         Bundle bundle = null;
         synchronized (AdtPlugin.class) {
             if (sPlugin != null) {
@@ -544,19 +563,7 @@ public class AdtPlugin extends AbstractUIPlugin {
         try {
             URL url = bundle.getEntry(AndroidConstants.WS_SEP + filepath);
             if (url != null) {
-                // create a buffered reader to facilitate reading.
-                BufferedInputStream stream = new BufferedInputStream(
-                        url.openStream());
-
-                // get the size to read.
-                int avail = stream.available();
-
-                // create the buffer and reads it.
-                byte[] buffer = new byte[avail];
-                stream.read(buffer);
-
-                // and return.
-                return buffer;
+                return url.openStream();
             }
         } catch (MalformedURLException e) {
             // we'll just return null.
@@ -717,9 +724,9 @@ public class AdtPlugin extends AbstractUIPlugin {
      * @param level {@link BuildVerbosity} level of the message.
      * @param project The project to which the message is associated. Can be null.
      * @param objects the objects to print through their <code>toString</code> method.
-     * @see AdtConstants#BUILD_ALWAYS
-     * @see AdtConstants#BUILD_NORMAL
-     * @see AdtConstants#BUILD_VERBOSE
+     * @see BuildVerbosity#ALWAYS
+     * @see BuildVerbosity#NORMAL
+     * @see BuildVerbosity#VERBOSE
      */
     public static synchronized void printBuildToConsole(BuildVerbosity level, IProject project,
             Object... objects) {
@@ -1061,7 +1068,7 @@ public class AdtPlugin extends AbstractUIPlugin {
 
         // Add a resource listener to handle compiled resources.
         IWorkspace ws = ResourcesPlugin.getWorkspace();
-        mResourceMonitor = ResourceMonitor.startMonitoring(ws);
+        mResourceMonitor = GlobalProjectMonitor.startMonitoring(ws);
 
         if (mResourceMonitor != null) {
             try {
@@ -1090,7 +1097,7 @@ public class AdtPlugin extends AbstractUIPlugin {
 
         // Remove the resource listener that handles compiled resources.
         IWorkspace ws = ResourcesPlugin.getWorkspace();
-        ResourceMonitor.stopMonitoring(ws);
+        GlobalProjectMonitor.stopMonitoring(ws);
 
         mRed.dispose();
     }
@@ -1116,7 +1123,7 @@ public class AdtPlugin extends AbstractUIPlugin {
     /**
      * Returns the ResourceMonitor object.
      */
-    public ResourceMonitor getResourceMonitor() {
+    public GlobalProjectMonitor getResourceMonitor() {
         return mResourceMonitor;
     }
 
@@ -1127,7 +1134,7 @@ public class AdtPlugin extends AbstractUIPlugin {
      *
      * @param monitor The main Resource Monitor object.
      */
-    public void setupDefaultEditor(ResourceMonitor monitor) {
+    public void setupDefaultEditor(GlobalProjectMonitor monitor) {
         monitor.addFileListener(new IFileListener() {
 
             private static final String UNKNOWN_EDITOR = "unknown-editor"; //$NON-NLS-1$
@@ -1233,11 +1240,18 @@ public class AdtPlugin extends AbstractUIPlugin {
                             try {
                                 // remove the property & set editor
                                 file.setPersistentProperty(qname, null);
-                                IWorkbenchPage page = PlatformUI.getWorkbench().
-                                                        getActiveWorkbenchWindow().getActivePage();
 
-                                IEditorPart oldEditor = page.findEditor(new FileEditorInput(file));
-                                if (oldEditor != null &&
+                                // the window can be null sometimes
+                                IWorkbench wb = PlatformUI.getWorkbench();
+                                IWorkbenchWindow win = wb == null ? null :
+                                                       wb.getActiveWorkbenchWindow();
+                                IWorkbenchPage page = win == null ? null :
+                                                      win.getActivePage();
+
+                                IEditorPart oldEditor = page == null ? null :
+                                                        page.findEditor(new FileEditorInput(file));
+                                if (page != null &&
+                                        oldEditor != null &&
                                         AdtPlugin.displayPrompt("Android XML Editor",
                                             String.format("The file you just saved as been recognized as a file that could be better handled using the Android XML Editor. Do you want to edit '%1$s' using the Android XML editor instead?",
                                                     file.getFullPath()))) {
@@ -1374,6 +1388,8 @@ public class AdtPlugin extends AbstractUIPlugin {
             stream.print(" "); //$NON-NLS-1$
             if (obj instanceof String) {
                 stream.println((String)obj);
+            } else if (obj == null) {
+                stream.println("(null)");  //$NON-NLS-1$
             } else {
                 stream.println(obj.toString());
             }

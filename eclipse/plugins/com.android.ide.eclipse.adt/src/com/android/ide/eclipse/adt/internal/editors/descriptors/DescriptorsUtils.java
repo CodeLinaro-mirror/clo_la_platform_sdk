@@ -226,8 +226,8 @@ public final class DescriptorsUtils {
                         continue;
                     }
 
-                    boolean ok_element = elements.length < 1;
-                    if (!ok_element) {
+                    boolean ok_element = elements != null && elements.length < 1;
+                    if (!ok_element && elements != null) {
                         for (String element : elements) {
                             if (element.equals("*")              //$NON-NLS-1$
                                     || element.equals(elementXmlName)) {
@@ -242,7 +242,7 @@ public final class DescriptorsUtils {
                     }
 
                     Object override = entry.getValue();
-                    if (override instanceof Class) {
+                    if (override instanceof Class<?>) {
                         try {
                             // The override is instance of the class to create, which must
                             // have a constructor compatible with TextAttributeDescriptor.
@@ -711,7 +711,7 @@ public final class DescriptorsUtils {
      * This does not override attributes which are not empty.
      */
     public static void setDefaultLayoutAttributes(UiElementNode ui_node, boolean updateLayout) {
-        // if this ui_node is a layout and we're adding it to a document, use fill_parent for
+        // if this ui_node is a layout and we're adding it to a document, use match_parent for
         // both W/H. Otherwise default to wrap_layout.
         boolean fill = ui_node.getDescriptor().hasChildren() &&
                        ui_node.getUiParent() instanceof UiDocumentNode;

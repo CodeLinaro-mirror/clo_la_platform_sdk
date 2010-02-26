@@ -23,10 +23,13 @@ import com.android.ide.eclipse.adt.internal.editors.layout.LayoutEditor;
 import com.android.ide.eclipse.adt.internal.editors.layout.LayoutReloadMonitor;
 import com.android.ide.eclipse.adt.internal.editors.layout.ProjectCallback;
 import com.android.ide.eclipse.adt.internal.editors.layout.UiElementPullParser;
+import com.android.ide.eclipse.adt.internal.editors.layout.LayoutReloadMonitor.ChangeFlags;
 import com.android.ide.eclipse.adt.internal.editors.layout.LayoutReloadMonitor.ILayoutReloadListener;
 import com.android.ide.eclipse.adt.internal.editors.layout.configuration.ConfigurationComposite;
 import com.android.ide.eclipse.adt.internal.editors.layout.configuration.LayoutCreatorDialog;
+import com.android.ide.eclipse.adt.internal.editors.layout.configuration.ConfigurationComposite.CustomToggle;
 import com.android.ide.eclipse.adt.internal.editors.layout.configuration.ConfigurationComposite.IConfigListener;
+import com.android.ide.eclipse.adt.internal.editors.layout.gre.RulesEngine;
 import com.android.ide.eclipse.adt.internal.editors.layout.parts.ElementCreateCommand;
 import com.android.ide.eclipse.adt.internal.editors.uimodel.UiDocumentNode;
 import com.android.ide.eclipse.adt.internal.editors.uimodel.UiElementNode;
@@ -39,7 +42,7 @@ import com.android.ide.eclipse.adt.internal.sdk.AndroidTargetData;
 import com.android.ide.eclipse.adt.internal.sdk.LoadStatus;
 import com.android.ide.eclipse.adt.internal.sdk.Sdk;
 import com.android.ide.eclipse.adt.internal.sdk.AndroidTargetData.LayoutBridge;
-import com.android.ide.eclipse.adt.internal.sdk.Sdk.TargetChangeListener;
+import com.android.ide.eclipse.adt.internal.sdk.Sdk.ITargetChangeListener;
 import com.android.layoutlib.api.ILayoutBridge;
 import com.android.layoutlib.api.ILayoutLog;
 import com.android.layoutlib.api.ILayoutResult;
@@ -83,6 +86,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintStream;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -109,7 +113,7 @@ public class GraphicalEditorPart extends EditorPart implements IGraphicalLayoutE
     /** Reference to the layout editor */
     private final LayoutEditor mLayoutEditor;
 
-    /** reference to the file being edited. */
+    /** reference to the file being edited. Can also be used to access the {@link IProject}. */
     private IFile mEditedFile;
 
     /** The current clipboard. Must be disposed later. */
@@ -125,13 +129,13 @@ public class GraphicalEditorPart extends EditorPart implements IGraphicalLayoutE
     /** The palette displayed on the left of the sash. */
     private PaletteComposite mPalette;
 
-    /** The layout canvas displayed o the right of the sash. */
+    /** The layout canvas displayed to the right of the sash. */
     private LayoutCanvas mLayoutCanvas;
 
-    private StyledText mErrorLabel;
+    /** The Groovy Rules Engine associated with this editor. It is project-specific. */
+    private RulesEngine mRulesEngine;
 
-    /** The {@link FolderConfiguration} being edited. */
-    private FolderConfiguration mEditedConfig;
+    private StyledText mErrorLabel;
 
     private Map<String, Map<String, IResourceValue>> mConfiguredFrameworkRes;
     private Map<String, Map<String, IResourceValue>> mConfiguredProjectRes;
@@ -146,6 +150,8 @@ public class GraphicalEditorPart extends EditorPart implements IGraphicalLayoutE
     private ConfigListener mConfigListener;
 
     private ReloadListener mReloadListener;
+
+    protected boolean mUseExplodeMode;
 
 
     public GraphicalEditorPart(LayoutEditor layoutEditor) {
@@ -170,27 +176,6 @@ public class GraphicalEditorPart extends EditorPart implements IGraphicalLayoutE
             mTargetListener = new TargetListener();
             AdtPlugin.getDefault().addTargetListener(mTargetListener);
         }
-
-        if (mReloadListener == null) {
-            mReloadListener = new ReloadListener();
-            LayoutReloadMonitor.getMonitor().addListener(mEditedFile.getProject(), mReloadListener);
-        }
-    }
-
-    /**
-     * Reloads this editor, by getting the new model from the {@link LayoutEditor}.
-     */
-    public void reloadEditor() {
-        IEditorInput input = mLayoutEditor.getEditorInput();
-
-        try {
-            useNewEditorInput(input);
-        } catch (PartInitException e) {
-            // really this shouldn't happen! Log it in case it happens.
-            mEditedFile = null;
-            AdtPlugin.log(e, "Input is not of type FileEditorInput: %1$s",          //$NON-NLS-1$
-                    input == null ? "null" : input.toString());                     //$NON-NLS-1$
-        }
     }
 
     private void useNewEditorInput(IEditorInput input) throws PartInitException {
@@ -199,9 +184,6 @@ public class GraphicalEditorPart extends EditorPart implements IGraphicalLayoutE
             throw new PartInitException("Input is not of type FileEditorInput: " +  //$NON-NLS-1$
                     input == null ? "null" : input.toString());                     //$NON-NLS-1$
         }
-
-        FileEditorInput fileInput = (FileEditorInput)input;
-        mEditedFile = fileInput.getFile();
     }
 
     @Override
@@ -215,9 +197,33 @@ public class GraphicalEditorPart extends EditorPart implements IGraphicalLayoutE
         gl.marginHeight = gl.marginWidth = 0;
 
         // create the top part for the configuration control
+
+        CustomToggle[] toggles = new CustomToggle[] {
+                new CustomToggle(
+                        "Explode",
+                        null, //image
+                        "Displays extra margins in the layout."
+                        ) {
+                    @Override
+                    public void onSelected(boolean newState) {
+                        mUseExplodeMode = newState;
+                        recomputeLayout();
+                    }
+                },
+                new CustomToggle(
+                        "Outline",
+                        null, //image
+                        "Shows the of all views in the layout."
+                        ) {
+                    @Override
+                    public void onSelected(boolean newState) {
+                        mLayoutCanvas.setShowOutline(newState);
+                    }
+                }
+        };
+
         mConfigListener = new ConfigListener();
-        mConfigComposite = new ConfigurationComposite(mConfigListener, parent, SWT.BORDER);
-        mConfigComposite.updateUIFromResources();
+        mConfigComposite = new ConfigurationComposite(mConfigListener, toggles, parent, SWT.BORDER);
 
         mSashPalette = new SashForm(parent, SWT.HORIZONTAL);
         mSashPalette.setLayoutData(new GridData(GridData.FILL_BOTH));
@@ -227,7 +233,8 @@ public class GraphicalEditorPart extends EditorPart implements IGraphicalLayoutE
         mSashError = new SashForm(mSashPalette, SWT.VERTICAL | SWT.BORDER);
         mSashError.setLayoutData(new GridData(GridData.FILL_BOTH));
 
-        mLayoutCanvas = new LayoutCanvas(mSashError, SWT.NONE);
+        mLayoutCanvas = new LayoutCanvas(mRulesEngine, mSashError, SWT.NONE);
+
         mErrorLabel = new StyledText(mSashError, SWT.READ_ONLY);
         mErrorLabel.setEditable(false);
         mErrorLabel.setBackground(d.getSystemColor(SWT.COLOR_INFO_BACKGROUND));
@@ -329,60 +336,69 @@ public class GraphicalEditorPart extends EditorPart implements IGraphicalLayoutE
         public void onConfigurationChange() {
             mConfiguredFrameworkRes = mConfiguredProjectRes = null;
 
-            if (mEditedFile == null || mEditedConfig == null) {
+            if (mEditedFile == null || mConfigComposite.getEditedConfig() == null) {
                 return;
             }
 
-            // get the resources of the file's project.
-            ProjectResources resources = ResourceManager.getInstance().getProjectResources(
-                    mEditedFile.getProject());
-
-            // from the resources, look for a matching file
-            ResourceFile match = null;
-            if (resources != null) {
-                match = resources.getMatchingFile(mEditedFile.getName(),
-                                                  ResourceFolderType.LAYOUT,
-                                                  mConfigComposite.getCurrentConfig());
-            }
-
-            if (match != null) {
-                if (match.getFile().equals(mEditedFile) == false) {
-                    try {
-                        IDE.openEditor(
-                                getSite().getWorkbenchWindow().getActivePage(),
-                                match.getFile().getIFile());
-
-                        // we're done!
-                        return;
-                    } catch (PartInitException e) {
-                        // FIXME: do something!
-                    }
-                }
-
-                // at this point, we have not opened a new file.
-
-                // update the configuration icons with the new edited config.
-                setConfiguration(mEditedConfig, false /*force*/);
-
-                // enable the create button if the current and edited config are not equals
-                mConfigComposite.setEnabledCreate(
-                        mEditedConfig.equals(mConfigComposite.getCurrentConfig()) == false);
-
-                // Even though the layout doesn't change, the config changed, and referenced
-                // resources need to be updated.
+            // Before doing the normal process, test for the following case.
+            // - the editor is being opened (or reset for a new input)
+            // - the file being opened is not the best match for any possible configuration
+            // - another random compatible config was chosen in the config composite.
+            // The result is that 'match' will not be the file being edited, but because this is not
+            // due to a config change, we should not trigger opening the actual best match (also,
+            // because the editor is still opening the MatchingStrategy woudln't answer true
+            // and the best match file would open in a different editor).
+            // So the solution is that if the editor is being created, we just call recomputeLayout
+            // without looking for a better matching layout file.
+            if (mLayoutEditor.isCreatingPages()) {
                 recomputeLayout();
             } else {
-                // enable the Create button
-                mConfigComposite.setEnabledCreate(true);
+                // get the resources of the file's project.
+                ProjectResources resources = ResourceManager.getInstance().getProjectResources(
+                        mEditedFile.getProject());
 
-                // display the error.
-                FolderConfiguration currentConfig = mConfigComposite.getCurrentConfig();
-                displayError(
-                        "No resources match the configuration\n \n\t%1$s\n \nChange the configuration or create:\n \n\tres/%2$s/%3$s\n \nYou can also click the 'Create' button above.",
-                        currentConfig.toDisplayString(),
-                        currentConfig.getFolderName(ResourceFolderType.LAYOUT,
-                                Sdk.getCurrent().getTarget(mEditedFile.getProject())),
-                        mEditedFile.getName());
+                // from the resources, look for a matching file
+                ResourceFile match = null;
+                if (resources != null) {
+                    match = resources.getMatchingFile(mEditedFile.getName(),
+                                                      ResourceFolderType.LAYOUT,
+                                                      mConfigComposite.getCurrentConfig());
+                }
+
+                if (match != null) {
+                    if (match.getFile().equals(mEditedFile) == false) {
+                        try {
+                            // tell the editor that the next replacement file is due to a config
+                            // change.
+                            mLayoutEditor.setNewFileOnConfigChange(true);
+
+                            // ask the IDE to open the replacement file.
+                            IDE.openEditor(
+                                    getSite().getWorkbenchWindow().getActivePage(),
+                                    match.getFile().getIFile());
+
+                            // we're done!
+                            return;
+                        } catch (PartInitException e) {
+                            // FIXME: do something!
+                        }
+                    }
+
+                    // at this point, we have not opened a new file.
+
+                    // Even though the layout doesn't change, the config changed, and referenced
+                    // resources need to be updated.
+                    recomputeLayout();
+                } else {
+                    // display the error.
+                    FolderConfiguration currentConfig = mConfigComposite.getCurrentConfig();
+                    displayError(
+                            "No resources match the configuration\n \n\t%1$s\n \nChange the configuration or create:\n \n\tres/%2$s/%3$s\n \nYou can also click the 'Create' button above.",
+                            currentConfig.toDisplayString(),
+                            currentConfig.getFolderName(ResourceFolderType.LAYOUT,
+                                    Sdk.getCurrent().getTarget(mEditedFile.getProject())),
+                            mEditedFile.getName());
+                }
             }
         }
 
@@ -390,7 +406,7 @@ public class GraphicalEditorPart extends EditorPart implements IGraphicalLayoutE
             recomputeLayout();
         }
 
-        public void OnClippingChange() {
+        public void onClippingChange() {
             recomputeLayout();
         }
 
@@ -593,48 +609,50 @@ public class GraphicalEditorPart extends EditorPart implements IGraphicalLayoutE
     /**
      * Listens to target changed in the current project, to trigger a new layout rendering.
      */
-    private class TargetListener extends TargetChangeListener {
-        @Override
-        public IProject getProject() {
-            return getLayoutEditor().getProject();
+    private class TargetListener implements ITargetChangeListener {
+
+        public void onProjectTargetChange(IProject changedProject) {
+            if (changedProject != null && changedProject.equals(getProject())) {
+                updateEditor();
+            }
         }
 
-        @Override
-        public void reload() {
-            // because the SDK changed we must reset the configured framework resource.
-            mConfiguredFrameworkRes = null;
-
-            mConfigComposite.updateUIFromResources();
-
-            // updateUiFromFramework will reset language/region combo, so we must call
-            // setConfiguration after, or the settext on language/region will be lost.
-            if (mEditedConfig != null) {
-                setConfiguration(mEditedConfig, false /*force*/);
+        public void onTargetLoaded(IAndroidTarget target) {
+            IProject project = getProject();
+            if (target != null && target.equals(Sdk.getCurrent().getTarget(project))) {
+                updateEditor();
             }
+        }
+
+        public void onSdkLoaded() {
+            Sdk currentSdk = Sdk.getCurrent();
+            if (currentSdk != null) {
+                IAndroidTarget target = currentSdk.getTarget(mEditedFile.getProject());
+                if (target != null) {
+                    mConfigComposite.onSdkLoaded(target);
+                    mConfigListener.onConfigurationChange();
+                }
+            }
+        }
+
+        private void updateEditor() {
+            mLayoutEditor.commitPages(false /* onSave */);
+
+            // because the target changed we must reset the configured resources.
+            mConfiguredFrameworkRes = mConfiguredProjectRes = null;
 
             // make sure we remove the custom view loader, since its parent class loader is the
             // bridge class loader.
             mProjectCallback = null;
 
-            recomputeLayout();
+            // recreate the ui root node always, this will also call onTargetChange
+            // on the config composite
+            mLayoutEditor.initUiRootNode(true /*force*/);
         }
-    }
 
-    /**
-     * Update the UI controls state with a given {@link FolderConfiguration}.
-     * <p/>If <var>force</var> is set to <code>true</code> the UI will be changed to exactly reflect
-     * <var>config</var>, otherwise, if a qualifier is not present in <var>config</var>,
-     * the UI control is not modified. However if the value in the control is not the default value,
-     * a warning icon is shown.
-     * @param config The {@link FolderConfiguration} to set.
-     * @param force Whether the UI should be changed to exactly match the received configuration.
-     */
-    void setConfiguration(FolderConfiguration config, boolean force) {
-        mEditedConfig = config;
-        mConfiguredFrameworkRes = mConfiguredProjectRes = null;
-
-        mConfigComposite.setConfiguration(config, force);
-
+        private IProject getProject() {
+            return getLayoutEditor().getProject();
+        }
     }
 
     // ----------------
@@ -714,18 +732,59 @@ public class GraphicalEditorPart extends EditorPart implements IGraphicalLayoutE
     }
 
     /**
-     * Sets the UI for the edition of a new file.
-     * @param configuration the configuration of the new file.
+     * Opens and initialize the editor with a new file.
+     * @param file the file being edited.
      */
-    public void editNewFile(FolderConfiguration configuration) {
-        // update the configuration UI
-        setConfiguration(configuration, true /*force*/);
+    public void openFile(IFile file) {
+        mEditedFile = file;
+        mConfigComposite.openFile(mEditedFile);
 
-        // enable the create button if the current and edited config are not equals
-        mConfigComposite.setEnabledCreate(
-                mEditedConfig.equals(mConfigComposite.getCurrentConfig()) == false);
+        if (mReloadListener == null) {
+            mReloadListener = new ReloadListener();
+            LayoutReloadMonitor.getMonitor().addListener(mEditedFile.getProject(), mReloadListener);
+        }
 
-        reloadConfigurationUi(false /*notifyListener*/);
+        if (mRulesEngine == null) {
+            mRulesEngine = new RulesEngine(mEditedFile.getProject());
+            if (mLayoutCanvas != null) {
+                mLayoutCanvas.setRulesEngine(mRulesEngine);
+            }
+        }
+    }
+
+    /**
+     * Resets the editor with a replacement file.
+     * @param file the replacement file.
+     */
+    public void replaceFile(IFile file) {
+        mEditedFile = file;
+        mConfigComposite.replaceFile(mEditedFile);
+    }
+
+    /**
+     * Resets the editor with a replacement file coming from a config change in the config
+     * selector.
+     * @param file the replacement file.
+     */
+    public void changeFileOnNewConfig(IFile file) {
+        mEditedFile = file;
+        mConfigComposite.changeFileOnNewConfig(mEditedFile);
+    }
+
+    public void onTargetChange() {
+        mConfigComposite.onTargetChange();
+        mConfigListener.onConfigurationChange();
+    }
+
+    public void onSdkChange() {
+        Sdk currentSdk = Sdk.getCurrent();
+        if (currentSdk != null) {
+            IAndroidTarget target = currentSdk.getTarget(mEditedFile.getProject());
+            if (target != null) {
+                mConfigComposite.onSdkLoaded(target);
+                mConfigListener.onConfigurationChange();
+            }
+        }
     }
 
     public Clipboard getClipboard() {
@@ -823,10 +882,20 @@ public class GraphicalEditorPart extends EditorPart implements IGraphicalLayoutE
                     // In this case data could be null, but this is not an error.
                     // We can just silently return, as all the opened editors are automatically
                     // refreshed once the SDK finishes loading.
-                    if (AdtPlugin.getDefault().getSdkLoadStatus() != LoadStatus.LOADING) {
-                        displayError("The project target (%s) was not properly loaded.",
-                                     target.getName());
+                    LoadStatus targetLoadStatus = currentSdk.checkAndLoadTargetData(target, null);
+                    switch (targetLoadStatus) {
+                        case LOADING:
+                            displayError("The project target (%1$s) is still loading.\n%2$s will refresh automatically once the process is finished.",
+                                    target.getName(), mEditedFile.getName());
+
+                            break;
+                        case FAILED: // known failure
+                        case LOADED: // success but data isn't loaded?!?!
+                            displayError("The project target (%s) was not properly loaded.",
+                                    target.getName());
+                            break;
                     }
+
                     return;
                 }
 
@@ -891,20 +960,22 @@ public class GraphicalEditorPart extends EditorPart implements IGraphicalLayoutE
                             // Compute the layout
                             Rectangle rect = getBounds();
 
-                            boolean explodedView = !mConfigComposite.getClipping(); //FIXME: need new toggle
                             int width = rect.width;
                             int height = rect.height;
-                            if (explodedView) {
+                            if (mUseExplodeMode) {
                                 // compute how many padding in x and y will bump the screen size
-                                ExplodedRenderingHelper helper = new ExplodedRenderingHelper(
-                                        getModel(), iProject);
+                                List<UiElementNode> children = getModel().getUiChildren();
+                                if (children.size() == 1) {
+                                    ExplodedRenderingHelper helper = new ExplodedRenderingHelper(
+                                            children.get(0).getXmlNode(), iProject);
 
-                                // there are 2 paddings for each view
-                                // left and right, or top and bottom.
-                                int paddingValue = ExplodedRenderingHelper.PADDING_VALUE * 2;
+                                    // there are 2 paddings for each view
+                                    // left and right, or top and bottom.
+                                    int paddingValue = ExplodedRenderingHelper.PADDING_VALUE * 2;
 
-                                width += helper.getWidthPadding() * paddingValue;
-                                height += helper.getHeightPadding() * paddingValue;
+                                    width += helper.getWidthPadding() * paddingValue;
+                                    height += helper.getHeightPadding() * paddingValue;
+                                }
                             }
 
                             int density = mConfigComposite.getDensity().getDpiValue();
@@ -913,11 +984,11 @@ public class GraphicalEditorPart extends EditorPart implements IGraphicalLayoutE
                             boolean isProjectTheme = mConfigComposite.isProjectTheme();
 
                             UiElementPullParser parser = new UiElementPullParser(getModel(),
-                                    explodedView, density, xdpi, iProject);
+                                    mUseExplodeMode, density, xdpi, iProject);
 
                             ILayoutResult result = computeLayout(bridge, parser,
                                     iProject /* projectKey */,
-                                    rect.width, rect.height, !mConfigComposite.getClipping(),
+                                    width, height, !mConfigComposite.getClipping(),
                                     density, xdpi, ydpi,
                                     theme, isProjectTheme,
                                     configuredProjectRes, frameworkResources, mProjectCallback,
@@ -962,7 +1033,7 @@ public class GraphicalEditorPart extends EditorPart implements IGraphicalLayoutE
      * the implementation API level.
      *
      * Implementation detail: the bridge's computeLayout() method already returns a newly
-     * allocated ILayourResult.
+     * allocated ILayoutResult.
      */
     @SuppressWarnings("deprecation")
     private static ILayoutResult computeLayout(LayoutBridge bridge,
@@ -1023,20 +1094,6 @@ public class GraphicalEditorPart extends EditorPart implements IGraphicalLayoutE
         }
     }
 
-    public void reloadConfigurationUi(boolean notifyListener) {
-        // enable the clipping button if it's supported.
-        Sdk currentSdk = Sdk.getCurrent();
-        if (currentSdk != null) {
-            IAndroidTarget target = currentSdk.getTarget(mEditedFile.getProject());
-            AndroidTargetData data = currentSdk.getTargetData(target);
-            if (data != null) {
-                LayoutBridge bridge = data.getLayoutBridge();
-                mConfigComposite.reloadDevices(notifyListener);
-                mConfigComposite.setClippingSupport(bridge.apiLevel >= 4);
-            }
-        }
-    }
-
     /**
      * Used by LayoutEditor.UiEditorActions.selectUiNode to select a new UI Node
      * created by {@link ElementCreateCommand#execute()}.
@@ -1061,15 +1118,37 @@ public class GraphicalEditorPart extends EditorPart implements IGraphicalLayoutE
 
     private class ReloadListener implements ILayoutReloadListener {
         /*
-         * (non-Javadoc)
-         * @see com.android.ide.eclipse.editors.layout.LayoutReloadMonitor.ILayoutReloadListener#reloadLayout(boolean, boolean, boolean)
-         *
          * Called when the file changes triggered a redraw of the layout
          */
-        public void reloadLayout(boolean codeChange, boolean rChange, boolean resChange) {
-            boolean recompute = rChange;
+        public void reloadLayout(ChangeFlags flags) {
+            boolean recompute = false;
 
-            if (resChange) {
+            if (flags.rClass) {
+                recompute = true;
+                if (mEditedFile != null) {
+                    ProjectResources projectRes = ResourceManager.getInstance().getProjectResources(
+                            mEditedFile.getProject());
+
+                    if (projectRes != null) {
+                        projectRes.resetDynamicIds();
+                    }
+                }
+            }
+
+            if (flags.localeList) {
+                // the locale list *potentially* changed so we update the locale in the
+                // config composite.
+                // However there's no recompute, as it could not be needed
+                // (for instance a new layout)
+                // If a resource that's not a layout changed this will trigger a recompute anyway.
+                mLayoutCanvas.getDisplay().asyncExec(new Runnable() {
+                    public void run() {
+                        mConfigComposite.updateLocales();
+                    }
+                });
+            }
+
+            if (flags.resources) {
                 recompute = true;
 
                 // TODO: differentiate between single and multi resource file changed, and whether the resource change affects the cache.
@@ -1090,15 +1169,9 @@ public class GraphicalEditorPart extends EditorPart implements IGraphicalLayoutE
                         }
                     }
                 }
-
-                mLayoutCanvas.getDisplay().asyncExec(new Runnable() {
-                    public void run() {
-                        mConfigComposite.updateUIFromResources();
-                    }
-                });
             }
 
-            if (codeChange) {
+            if (flags.code) {
                 // only recompute if the custom view loader was used to load some code.
                 if (mProjectCallback != null && mProjectCallback.isUsed()) {
                     mProjectCallback = null;

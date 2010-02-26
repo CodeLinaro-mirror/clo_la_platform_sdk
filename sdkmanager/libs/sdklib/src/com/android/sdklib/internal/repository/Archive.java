@@ -37,8 +37,7 @@ import java.util.Properties;
 
 /**
  * A {@link Archive} is the base class for "something" that can be downloaded from
- * the SDK repository -- subclasses include {@link PlatformPackage}, {@link AddonPackage},
- * {@link DocPackage} and {@link ToolPackage}.
+ * the SDK repository.
  * <p/>
  * A package has some attributes (revision, description) and a list of archives
  * which represent the downloadable bits.
@@ -406,11 +405,18 @@ public class Archive implements IDescription {
 
         archiveFile = downloadFile(osSdkRoot, monitor, forceHttp);
         if (archiveFile != null) {
-            if (unarchive(osSdkRoot, archiveFile, sdkManager, monitor)) {
-                monitor.setResult("Installed %1$s", name);
-                // Delete the temp archive if it exists, only on success
-                deleteFileOrFolder(archiveFile);
-                return true;
+            boolean installSuccess = false;
+            try {
+                pkg.preInstallHook(osSdkRoot, this);
+                if (unarchive(osSdkRoot, archiveFile, sdkManager, monitor)) {
+                    monitor.setResult("Installed %1$s", name);
+                    // Delete the temp archive if it exists, only on success
+                    deleteFileOrFolder(archiveFile);
+                    installSuccess = true;
+                    return true;
+                }
+            } finally {
+                pkg.postInstallHook(this, installSuccess);
             }
         }
 
@@ -1039,7 +1045,7 @@ public class Archive implements IDescription {
 
         FileOutputStream fos = null;
         try {
-            File f = new File(unzipDestFolder, LocalSdkParser.SOURCE_PROPERTIES);
+            File f = new File(unzipDestFolder, SdkConstants.FN_SOURCE_PROP);
 
             fos = new FileOutputStream(f);
 

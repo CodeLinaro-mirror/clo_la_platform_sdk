@@ -46,6 +46,18 @@ public final class AndroidVersion implements Comparable<AndroidVersion> {
     private final String mCodename;
 
     /**
+     * Thrown when an {@link AndroidVersion} object could not be created.
+     * @see AndroidVersion#AndroidVersion(Properties)
+     */
+    public final static class AndroidVersionException extends Exception {
+        private static final long serialVersionUID = 1L;
+
+        AndroidVersionException(String message, Throwable cause) {
+            super(message, cause);
+        }
+    }
+
+    /**
      * Creates an {@link AndroidVersion} with the given api level and codename.
      * Codename should be null for a release version, otherwise it's a preview codename.
      */
@@ -69,6 +81,31 @@ public final class AndroidVersion implements Comparable<AndroidVersion> {
                     Integer.toString(defaultApiLevel)));
             mCodename = properties.getProperty(PROP_CODENAME, defaultCodeName);
         }
+    }
+
+    /**
+     * Creates an {@link AndroidVersion} from {@link Properties}. The properties must contain
+     * android version information, or an exception will be thrown.
+     * @throws AndroidVersionException if no Android version information have been found
+     *
+     * @see #saveProperties(Properties)
+     */
+    public AndroidVersion(Properties properties) throws AndroidVersionException {
+        Exception error = null;
+
+        String apiLevel = properties.getProperty(PROP_API_LEVEL, null /*defaultValue*/);
+        if (apiLevel != null) {
+            try {
+                mApiLevel = Integer.parseInt(apiLevel);
+                mCodename = properties.getProperty(PROP_CODENAME, null /*defaultValue*/);
+                return;
+            } catch (NumberFormatException e) {
+                error = e;
+            }
+        }
+
+        // reaching here means the Properties object did not contain the apiLevel which is required.
+        throw new AndroidVersionException(PROP_API_LEVEL + " not found!", error);
     }
 
     public void saveProperties(Properties props) {
@@ -124,7 +161,7 @@ public final class AndroidVersion implements Comparable<AndroidVersion> {
      * <p/>
      * Be aware that this is not a perfect test, as other properties could break compatibility
      * despite this method returning true. For a more comprehensive test, see
-     * {@link IAndroidTarget#isCompatibleBaseFor(IAndroidTarget)}.
+     * {@link IAndroidTarget#canRunOn(IAndroidTarget)}.
      * <p/>
      * Nevertheless, when testing if an application can run on a device (where there is no
      * access to the list of optional libraries), this method can give a good indication of whether
@@ -211,28 +248,41 @@ public final class AndroidVersion implements Comparable<AndroidVersion> {
      *         less than, equal to, or greater than the specified object.
      */
     public int compareTo(AndroidVersion o) {
+        return compareTo(o.mApiLevel, o.mCodename);
+    }
+
+    private int compareTo(int apiLevel, String codename) {
         if (mCodename == null) {
-            if (o.mCodename == null) {
-                return mApiLevel - o.mApiLevel;
+            if (codename == null) {
+                return mApiLevel - apiLevel;
             } else {
-                if (mApiLevel == o.mApiLevel) {
-                    return -1; // same api level but o is a preview for next version
+                if (mApiLevel == apiLevel) {
+                    return -1; // same api level but argument is a preview for next version
                 }
 
-                return mApiLevel - o.mApiLevel;
+                return mApiLevel - apiLevel;
             }
         } else {
             // 'this' is a preview
-            if (mApiLevel == o.mApiLevel) {
-                if (o.mCodename == null) {
+            if (mApiLevel == apiLevel) {
+                if (codename == null) {
                     return +1;
                 } else {
-                    return mCodename.compareTo(o.mCodename); // strange case where the 2 previews
+                    return mCodename.compareTo(codename);    // strange case where the 2 previews
                                                              // have different codename?
                 }
             } else {
-                return mApiLevel - o.mApiLevel;
+                return mApiLevel - apiLevel;
             }
         }
+    }
+
+    /**
+     * Compares this version with the specified API and returns true if this version
+     * is greater or equal than the requested API -- that is the current version is a
+     * suitable min-api-level for the argument API.
+     */
+    public boolean isGreaterOrEqualThan(int api) {
+        return compareTo(api, null /*codename*/) >= 0;
     }
 }

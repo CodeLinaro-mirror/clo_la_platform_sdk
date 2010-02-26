@@ -34,6 +34,7 @@ public class AllTests extends TestSuite {
         TestSuite suite = new TestSuite();
         suite.addTest(FuncTests.suite());
         suite.addTest(UnitTests.suite());
+        suite.addTest(GroovyTestsSuite.suite());
         return suite;
     }
 

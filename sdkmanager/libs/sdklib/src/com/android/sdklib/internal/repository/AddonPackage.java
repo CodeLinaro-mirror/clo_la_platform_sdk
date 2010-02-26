@@ -35,7 +35,8 @@ import java.util.Properties;
 /**
  * Represents an add-on XML node in an SDK repository.
  */
-public class AddonPackage extends Package implements IPackageVersion {
+public class AddonPackage extends Package
+    implements IPackageVersion, IPlatformDependency {
 
     private static final String PROP_NAME      = "Addon.Name";      //$NON-NLS-1$
     private static final String PROP_VENDOR    = "Addon.Vendor";    //$NON-NLS-1$
@@ -177,7 +178,11 @@ public class AddonPackage extends Package implements IPackageVersion {
         return mName;
     }
 
-    /** Returns the version, for platform, add-on and doc packages. */
+    /**
+     * Returns the version of the platform dependency of this package.
+     * <p/>
+     * An add-on has the same {@link AndroidVersion} as the platform it depends on.
+     */
     public AndroidVersion getVersion() {
         return mVersion;
     }
@@ -190,11 +195,12 @@ public class AddonPackage extends Package implements IPackageVersion {
     /** Returns a short description for an {@link IDescription}. */
     @Override
     public String getShortDescription() {
-        return String.format("%1$s by %2$s, Android API %3$s, revision %4$s",
+        return String.format("%1$s by %2$s, Android API %3$s, revision %4$s%5$s",
                 getName(),
                 getVendor(),
                 mVersion.getApiString(),
-                getRevision());
+                getRevision(),
+                isObsolete() ? " (Obsolete)" : "");
     }
 
     /**
@@ -211,7 +217,9 @@ public class AddonPackage extends Package implements IPackageVersion {
         }
 
         if (s.indexOf("revision") == -1) {
-            s += String.format("\nRevision %1$d", getRevision());
+            s += String.format("\nRevision %1$d%2$s",
+                    getRevision(),
+                    isObsolete() ? " (Obsolete)" : "");
         }
 
         s += String.format("\nRequires SDK Platform Android API %1$s",
@@ -270,6 +278,19 @@ public class AddonPackage extends Package implements IPackageVersion {
 
         // We shouldn't really get here. I mean, seriously, we tried hard enough.
         return null;
+    }
+
+    /**
+     * Makes sure the base /add-ons folder exists before installing.
+     */
+    @Override
+    public void preInstallHook(String osSdkRoot, Archive archive) {
+        super.preInstallHook(osSdkRoot, archive);
+
+        File addonsRoot = new File(osSdkRoot, SdkConstants.FD_ADDONS);
+        if (!addonsRoot.isDirectory()) {
+            addonsRoot.mkdir();
+        }
     }
 
     @Override
