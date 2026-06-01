@@ -1,0 +1,10 @@
+{
+  "postsubmit": [
+    {
+      "name": "carbonite_test"
+    },
+    {
+      "name": "libcarbonite_common_test"
+    }
+  ]
+}
