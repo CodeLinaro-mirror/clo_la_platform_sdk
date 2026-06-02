@@ -1,0 +1,46 @@
+// Copyright (C) 2026 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Common configuration for the current invocation of carbonite
+
+use std::path::PathBuf;
+
+use crate::{ApiLevel, Bug, ReleaseConfig, SdkExtensionVersion};
+
+/// Command line flags and other config data valid for the current invocation of carbonite
+#[derive(Debug)]
+pub struct Context {
+    /// The ApiLevel to finalize (or re-finalize), e.g. "37.1"
+    pub api_level: ApiLevel,
+
+    /// The SDK extensions version to finalize (or re-finalize), e.g. "23"
+    pub sdk_ext_version: SdkExtensionVersion,
+
+    /// The release config used to determine which APIs to finalize
+    ///
+    /// The APIs to finalize are the ones that are not already finalized in a previous release, and
+    /// whose API flags (aconfig flags used with @FlaggedApi annotations) are read-only and enabled
+    /// in this release config.
+    pub release_config: ReleaseConfig,
+
+    /// The path to the root of the Android tree. Either relative to the directory carbonite is
+    /// running in, or an absolute path.
+    pub android_top: PathBuf,
+
+    /// Which git branch to use when committing changes to the Android tree
+    pub branch: String,
+
+    /// The bug to track the finalization work
+    pub bug: Bug,
+}

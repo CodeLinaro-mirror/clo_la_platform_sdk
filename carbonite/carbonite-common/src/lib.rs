@@ -15,6 +15,39 @@
 //! Common functionality shared across the other carbonite crates. Must not depend on any carbonite
 //! crate itself.
 
+pub mod context;
+pub mod versions;
+
+use std::fmt::Display;
+use std::str::FromStr;
+
+pub use context::Context;
+pub use versions::ApiLevel;
+pub use versions::SdkExtensionVersion;
+
+/// The name of a release config. Can be a real release config (e.g. "cp3a") or an alias (e.g.
+/// "next")
+#[derive(Debug)]
+pub struct ReleaseConfig(pub String);
+
+/// A buganizer bug. Represents the $number part of b/$number.
+#[derive(Debug)]
+pub struct Bug(pub u32);
+
+impl FromStr for Bug {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        s.parse::<u32>().map(Bug).map_err(|e| format!("Invalid bug number '{}': {}", s, e))
+    }
+}
+
+impl Display for Bug {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
 /// Add two numbers. Dummy function while landing the project scaffolding.
 pub fn add(left: usize, right: usize) -> usize {
     left + right
