@@ -15,6 +15,7 @@
 //! Common functionality shared across the other carbonite crates. Must not depend on any carbonite
 //! crate itself.
 
+pub mod console;
 pub mod context;
 pub mod error;
 pub mod versions;
@@ -22,7 +23,8 @@ pub mod versions;
 use std::fmt::Display;
 use std::str::FromStr;
 
-pub use context::Context;
+pub use console::Console;
+pub use context::{Context, RunMode};
 pub use error::Error;
 pub use versions::ApiLevel;
 pub use versions::SdkExtensionVersion;

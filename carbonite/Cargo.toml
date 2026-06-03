@@ -16,10 +16,12 @@
 members = [
     "carbonite",
     "carbonite-common",
+    "carbonite-wrappers",
 ]
 resolver = "2"
 
 [workspace.dependencies]
 carbonite-common = { path = "carbonite-common" }
+carbonite-wrappers = { path = "carbonite-wrappers" }
 clap = { path = "../../external/rust/android-crates-io/crates/clap" }
 thiserror = { path = "../../external/rust/android-crates-io/crates/thiserror" }

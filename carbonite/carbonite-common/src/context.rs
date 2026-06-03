@@ -16,7 +16,20 @@
 
 use std::path::PathBuf;
 
-use crate::{ApiLevel, Bug, ReleaseConfig, SdkExtensionVersion};
+use crate::{ApiLevel, Bug, Console, ReleaseConfig, SdkExtensionVersion};
+
+/// The environment carbonite is currently running in
+#[derive(Debug, PartialEq)]
+pub enum RunMode {
+    /// carbonite is running in unit test mode
+    Testing,
+
+    /// carbonite is running as usual, (locally)
+    Local,
+
+    /// carbonite is running as usual (on a build server)
+    BuildServer(&'static str),
+}
 
 /// Command line flags and other config data valid for the current invocation of carbonite
 #[derive(Debug)]
@@ -43,4 +56,11 @@ pub struct Context {
 
     /// The bug to track the finalization work
     pub bug: Bug,
+
+    /// Wrapper around stdout and stderr
+    pub console: Console,
+
+    /// The mode carbonite is currently running in. Used to tweak the behaviour; these tweaks should
+    /// be kept at an absolute minimum
+    pub mode: RunMode,
 }

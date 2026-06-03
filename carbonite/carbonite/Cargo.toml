@@ -19,4 +19,5 @@ edition = "2024"
 
 [dependencies]
 carbonite-common = { workspace = true }
+carbonite-wrappers = { workspace = true }
 clap = { workspace = true, features = ["derive"] }

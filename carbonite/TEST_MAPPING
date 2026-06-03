@@ -5,6 +5,9 @@
     },
     {
       "name": "libcarbonite_common_test"
+    },
+    {
+      "name": "libcarbonite_wrappers_test"
     }
   ]
 }

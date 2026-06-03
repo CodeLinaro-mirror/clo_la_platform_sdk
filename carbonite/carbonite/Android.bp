@@ -26,6 +26,7 @@ rust_defaults {
     ],
     rustlibs: [
         "libcarbonite_common",
+        "libcarbonite_wrappers",
         "libclap",
     ],
 }
