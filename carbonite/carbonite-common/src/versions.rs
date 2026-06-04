@@ -17,7 +17,7 @@
 use std::{fmt::Display, str::FromStr};
 
 /// An Android platform API level, e.g. "37.1"
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ApiLevel {
     /// The major component of the version, e.g. "37" for "37.1"
     pub major: u32,
@@ -60,7 +60,7 @@ impl Display for ApiLevel {
 }
 
 /// An SDK extension version, e.g. "23"
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct SdkExtensionVersion(pub u32);
 
 impl FromStr for SdkExtensionVersion {

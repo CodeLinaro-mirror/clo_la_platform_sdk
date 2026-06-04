@@ -31,8 +31,16 @@ pub use versions::SdkExtensionVersion;
 
 /// The name of a release config. Can be a real release config (e.g. "cp3a") or an alias (e.g.
 /// "next")
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct ReleaseConfig(pub String);
+
+impl std::str::FromStr for ReleaseConfig {
+    type Err = std::convert::Infallible;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Ok(ReleaseConfig(s.to_string()))
+    }
+}
 
 /// A buganizer bug. Represents the $number part of b/$number.
 #[derive(Debug)]
