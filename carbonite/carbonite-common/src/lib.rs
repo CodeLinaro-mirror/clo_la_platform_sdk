@@ -51,19 +51,3 @@ impl Display for Bug {
         write!(f, "{}", self.0)
     }
 }
-
-/// Add two numbers. Dummy function while landing the project scaffolding.
-pub fn add(left: usize, right: usize) -> usize {
-    left + right
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
-}
