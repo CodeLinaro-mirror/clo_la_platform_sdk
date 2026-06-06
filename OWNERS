@@ -1,4 +1,2 @@
-bohu@google.com
-tnorbye@google.com
-vsiva@google.com
-xav@google.com
+# Bug component: 1596348
+include platform/frameworks/base:/SDK_OWNERS
