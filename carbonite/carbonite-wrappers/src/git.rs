@@ -20,6 +20,43 @@ use carbonite_common::{Context, Error, RunMode};
 
 use crate::{NO_INPUT, NO_OUTPUT, fork_and_exec};
 
+/// Format a git commit message.
+///
+/// Will remove leading and trailing whitespace from the entire message, and for each line, remove
+/// the shortest common leading whitespace.
+#[macro_export]
+macro_rules! git_commit_format {
+    ($fmt:expr $(, $args:expr)* $(,)?) => {{
+        let formatted = format!($fmt, $($args),*);
+        $crate::strip_common_indentation(&formatted)
+    }};
+}
+
+/// Remove shortest leading whitespace from each line.
+pub fn strip_common_indentation(input: &str) -> String {
+    let lines: Vec<&str> = input.lines().collect();
+
+    let min_indent = lines
+        .iter()
+        .filter(|line| !line.trim().is_empty()) // ignore blank lines
+        .map(|line| line.len() - line.trim_start().len())
+        .min()
+        .unwrap_or(0);
+
+    let result: Vec<String> = lines
+        .into_iter()
+        .map(|line| {
+            if line.len() >= min_indent {
+                line[min_indent..].to_string()
+            } else {
+                line.trim_start().to_string()
+            }
+        })
+        .collect();
+
+    result.join("\n").trim().to_string()
+}
+
 /// Create a git commit.
 ///
 /// Will add all modified and new files in the project to the commit. Will switch to `ctx.branch`

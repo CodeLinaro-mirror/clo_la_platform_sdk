@@ -42,5 +42,8 @@ rust_test_host {
         "libcarbonite_testing",
         "libtempfile",
     ],
+    required: [
+        "unpack-module-sdks",
+    ],
     test_suites: ["general-tests"],
 }

@@ -17,10 +17,11 @@
 mod cli;
 mod finalize_module_sdks;
 
-use carbonite_common::{Bug, Console, Context, RunMode};
+use anyhow::Result;
+use carbonite_common::{Console, Context, RunMode};
 use clap::Parser;
 
-fn main() {
+fn main() -> Result<()> {
     let args = cli::Cli::parse();
 
     match args.command {
@@ -32,10 +33,12 @@ fn main() {
                 release_config: args.release_config,
                 android_top: args.android_top,
                 branch: "finalization".to_string(),
-                bug: Bug(1234),
+                bug: args.bug,
                 mode: RunMode::Local,
             };
-            finalize_module_sdks::run(&ctx);
+            finalize_module_sdks::run(&ctx, args.mainline_sdks_top)?;
         }
     }
+
+    Ok(())
 }

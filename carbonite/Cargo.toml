@@ -22,6 +22,7 @@ members = [
 resolver = "2"
 
 [workspace.dependencies]
+anyhow = { path = "../../external/rust/android-crates-io/crates/anyhow" }
 carbonite-common = { path = "carbonite-common" }
 carbonite-testing = { path = "carbonite-testing" }
 carbonite-wrappers = { path = "carbonite-wrappers" }

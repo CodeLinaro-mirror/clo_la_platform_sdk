@@ -26,10 +26,12 @@ use carbonite_common::{Console, Error};
 mod build_flag;
 mod git;
 mod soong;
+mod unpack_module_sdks;
 
 pub use build_flag::get_build_flag;
-pub use git::git_commit;
+pub use git::{git_commit, strip_common_indentation};
 pub use soong::soong;
+pub use unpack_module_sdks::unpack_module_sdks;
 
 const NO_INPUT: Option<&[u8]> = None;
 

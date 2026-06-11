@@ -25,6 +25,7 @@ rust_defaults {
         "src/main.rs",
     ],
     rustlibs: [
+        "libanyhow",
         "libcarbonite_common",
         "libcarbonite_wrappers",
         "libclap",
@@ -39,5 +40,12 @@ rust_binary_host {
 rust_test_host {
     name: "carbonite_test",
     defaults: ["carbonite_defaults"],
+    rustlibs: [
+        "libcarbonite_testing",
+        "libtempfile",
+    ],
+    required: [
+        "unpack-module-sdks",
+    ],
     test_suites: ["general-tests"],
 }

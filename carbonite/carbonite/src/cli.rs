@@ -14,7 +14,7 @@
 
 //! Command line interface definition
 
-use carbonite_common::{ApiLevel, ReleaseConfig, SdkExtensionVersion};
+use carbonite_common::{ApiLevel, Bug, ReleaseConfig, SdkExtensionVersion};
 use clap::{Args, Parser, Subcommand};
 use std::path::PathBuf;
 
@@ -44,4 +44,10 @@ pub struct FinalizeModuleSdksArgs {
 
     #[arg(long)]
     pub android_top: PathBuf,
+
+    #[arg(long)]
+    pub mainline_sdks_top: PathBuf,
+
+    #[arg(long)]
+    pub bug: Bug,
 }
