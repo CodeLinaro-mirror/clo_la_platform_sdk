@@ -22,3 +22,4 @@ resolver = "2"
 [workspace.dependencies]
 carbonite-common = { path = "carbonite-common" }
 clap = { path = "../../external/rust/android-crates-io/crates/clap" }
+thiserror = { path = "../../external/rust/android-crates-io/crates/thiserror" }

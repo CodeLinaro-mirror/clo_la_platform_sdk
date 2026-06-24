@@ -24,6 +24,9 @@ rust_defaults {
     srcs: [
         "src/lib.rs",
     ],
+    rustlibs: [
+        "libthiserror",
+    ],
 }
 
 rust_library_host {

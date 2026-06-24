@@ -16,12 +16,14 @@
 //! crate itself.
 
 pub mod context;
+pub mod error;
 pub mod versions;
 
 use std::fmt::Display;
 use std::str::FromStr;
 
 pub use context::Context;
+pub use error::Error;
 pub use versions::ApiLevel;
 pub use versions::SdkExtensionVersion;
 
