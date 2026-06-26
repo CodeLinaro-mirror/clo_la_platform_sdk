@@ -16,6 +16,7 @@
 name = "carbonite"
 version = "0.1.0"
 edition = "2024"
+default-run = "carbonite"
 
 [dependencies]
 anyhow = { workspace = true }
