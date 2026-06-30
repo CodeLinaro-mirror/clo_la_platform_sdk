@@ -38,5 +38,9 @@ rust_library_host {
 rust_test_host {
     name: "libcarbonite_wrappers_test",
     defaults: ["libcarbonite_wrappers_defaults"],
+    rustlibs: [
+        "libcarbonite_testing",
+        "libtempfile",
+    ],
     test_suites: ["general-tests"],
 }

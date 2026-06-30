@@ -18,5 +18,6 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+carbonite-common = { workspace = true }
 tempfile = { workspace = true }
 zip = { workspace = true }

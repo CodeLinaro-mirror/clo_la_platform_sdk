@@ -24,9 +24,11 @@ use std::{
 use carbonite_common::{Console, Error};
 
 mod build_flag;
+mod git;
 mod soong;
 
 pub use build_flag::get_build_flag;
+pub use git::git_commit;
 pub use soong::soong;
 
 const NO_INPUT: Option<&[u8]> = None;

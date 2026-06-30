@@ -14,4 +14,22 @@
 
 //! Crate to make testing carbonite easier. Not to be used in production code.
 
+use std::path::Path;
+
+use carbonite_common::{Bug, Console, Context, ReleaseConfig, RunMode};
+
 pub mod tempdir;
+
+/// Create a Context for use with unit tests. Set the Android tree root to `root`.
+pub fn dummy_context<P: AsRef<Path>>(root: P) -> Context {
+    Context {
+        api_level: "37.1".parse().unwrap(),
+        sdk_ext_version: "23".parse().unwrap(),
+        release_config: ReleaseConfig("next".to_string()),
+        android_top: root.as_ref().to_path_buf(),
+        console: Console {},
+        branch: "finalization".to_string(),
+        bug: Bug(1234),
+        mode: RunMode::Testing,
+    }
+}

@@ -19,3 +19,7 @@ edition = "2024"
 
 [dependencies]
 carbonite-common = { workspace = true }
+
+[dev-dependencies]
+carbonite-testing = { workspace = true }
+tempfile = { workspace = true }

@@ -35,6 +35,10 @@ pub enum Error {
     #[error("non-utf8 data")]
     ChildNonUtf8,
 
+    /// Tried to run a git command outside a git project.
+    #[error("Not a git project: {0}")]
+    NotAGitProject(String),
+
     /// A standard I/O error.
     #[error(transparent)]
     Io(#[from] std::io::Error),
