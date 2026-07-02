@@ -33,10 +33,16 @@ rust_library_host {
     name: "libcarbonite_common",
     defaults: ["libcarbonite_common_defaults"],
     crate_name: "carbonite_common",
+    visibility: [
+        "//sdk/carbonite/carbonite",
+        "//sdk/carbonite/carbonite-testing",
+        "//sdk/carbonite/carbonite-wrappers",
+    ],
 }
 
 rust_test_host {
     name: "libcarbonite_common_test",
     defaults: ["libcarbonite_common_defaults"],
     test_suites: ["general-tests"],
+    visibility: ["//visibility:private"],
 }

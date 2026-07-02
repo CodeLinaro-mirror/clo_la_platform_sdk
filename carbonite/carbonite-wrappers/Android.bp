@@ -33,6 +33,7 @@ rust_library_host {
     name: "libcarbonite_wrappers",
     defaults: ["libcarbonite_wrappers_defaults"],
     crate_name: "carbonite_wrappers",
+    visibility: ["//sdk/carbonite/carbonite"],
 }
 
 rust_test_host {
@@ -46,4 +47,5 @@ rust_test_host {
         "unpack-module-sdks",
     ],
     test_suites: ["general-tests"],
+    visibility: ["//visibility:private"],
 }

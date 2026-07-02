@@ -35,6 +35,7 @@ rust_defaults {
 rust_binary_host {
     name: "carbonite",
     defaults: ["carbonite_defaults"],
+    visibility: ["//visibility:private"],
 }
 
 rust_test_host {
@@ -48,4 +49,5 @@ rust_test_host {
         "unpack-module-sdks",
     ],
     test_suites: ["general-tests"],
+    visibility: ["//visibility:private"],
 }
