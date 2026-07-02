@@ -24,11 +24,13 @@ use std::{
 use carbonite_common::{Console, Error};
 
 mod build_flag;
+mod finalize_res;
 mod git;
 mod soong;
 mod unpack_module_sdks;
 
 pub use build_flag::get_build_flag;
+pub use finalize_res::finalize_res;
 pub use git::{git_commit, git_reset_and_clean, strip_common_indentation};
 pub use soong::soong;
 pub use unpack_module_sdks::unpack_module_sdks;

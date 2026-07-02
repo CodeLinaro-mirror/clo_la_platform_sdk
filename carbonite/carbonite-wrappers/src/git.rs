@@ -110,7 +110,6 @@ pub fn git_commit<P: AsRef<Path>>(
 /// Reset and clean a git project of modified and unknown files.
 ///
 /// Wrapper around `git reset --hard` and `git clean --fd`.
-#[allow(dead_code)]
 pub fn git_reset_and_clean<P: AsRef<Path>>(ctx: &Context, project: P) -> Result<(), Error> {
     let cwd = ctx.android_top.join(project);
     check_is_inside_work_tree(ctx, &cwd)?;

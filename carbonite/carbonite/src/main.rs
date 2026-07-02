@@ -16,6 +16,7 @@
 
 mod cli;
 mod finalize_module_sdks;
+mod finalize_resources;
 
 use anyhow::Result;
 use carbonite_common::{Console, Context, RunMode};
@@ -37,6 +38,19 @@ fn main() -> Result<()> {
                 mode: RunMode::Local,
             };
             finalize_module_sdks::run(&ctx, args.mainline_sdks_top)?;
+        }
+        cli::Commands::FinalizeResources(args) => {
+            let ctx = Context {
+                console: Console {},
+                api_level: args.api_level,
+                sdk_ext_version: args.sdk_ext_version,
+                release_config: args.release_config,
+                android_top: args.android_top,
+                branch: "finalization".to_string(),
+                bug: args.bug,
+                mode: RunMode::Local,
+            };
+            finalize_resources::run(&ctx)?;
         }
     }
 

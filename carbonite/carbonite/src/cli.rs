@@ -29,6 +29,7 @@ pub struct Cli {
 #[derive(Subcommand, Debug)]
 pub enum Commands {
     FinalizeModuleSdks(FinalizeModuleSdksArgs),
+    FinalizeResources(FinalizeResourcesArgs),
 }
 
 #[derive(Args, Debug)]
@@ -47,6 +48,24 @@ pub struct FinalizeModuleSdksArgs {
 
     #[arg(long)]
     pub mainline_sdks_top: PathBuf,
+
+    #[arg(long)]
+    pub bug: Bug,
+}
+
+#[derive(Args, Debug)]
+pub struct FinalizeResourcesArgs {
+    #[arg(long)]
+    pub api_level: ApiLevel,
+
+    #[arg(long)]
+    pub sdk_ext_version: SdkExtensionVersion,
+
+    #[arg(long)]
+    pub release_config: ReleaseConfig,
+
+    #[arg(long)]
+    pub android_top: PathBuf,
 
     #[arg(long)]
     pub bug: Bug,
