@@ -14,7 +14,9 @@
 
 //! Command line interface definition
 
-use carbonite_common::{ApiLevel, Bug, ReleaseConfig, SdkExtensionVersion};
+use carbonite_common::{
+    ApiLevel, Bug, Console, Context, ReleaseConfig, RunMode, SdkExtensionVersion,
+};
 use clap::{Args, Parser, Subcommand};
 use std::path::PathBuf;
 
@@ -26,6 +28,42 @@ pub struct Cli {
     pub command: Commands,
 }
 
+#[derive(Args, Debug)]
+pub struct ContextArgs {
+    #[arg(long)]
+    pub api_level: ApiLevel,
+
+    #[arg(long)]
+    pub sdk_ext_version: SdkExtensionVersion,
+
+    #[arg(long)]
+    pub release_config: ReleaseConfig,
+
+    #[arg(long)]
+    pub android_top: PathBuf,
+
+    #[arg(long)]
+    pub bug: Bug,
+}
+
+impl From<ContextArgs> for Context {
+    fn from(args: ContextArgs) -> Self {
+        Context {
+            api_level: args.api_level,
+            sdk_ext_version: args.sdk_ext_version,
+            release_config: args.release_config,
+            android_top: args.android_top,
+            branch: "finalization".to_string(),
+            bug: args.bug,
+            console: Console {},
+            mode: match option_env!("BUILD_NUMBER") {
+                Some(value) => RunMode::BuildServer(value),
+                None => RunMode::Local,
+            },
+        }
+    }
+}
+
 #[derive(Subcommand, Debug)]
 pub enum Commands {
     FinalizeModuleSdks(FinalizeModuleSdksArgs),
@@ -34,39 +72,15 @@ pub enum Commands {
 
 #[derive(Args, Debug)]
 pub struct FinalizeModuleSdksArgs {
-    #[arg(long)]
-    pub api_level: ApiLevel,
-
-    #[arg(long)]
-    pub sdk_ext_version: SdkExtensionVersion,
-
-    #[arg(long)]
-    pub release_config: ReleaseConfig,
-
-    #[arg(long)]
-    pub android_top: PathBuf,
+    #[command(flatten)]
+    pub context: ContextArgs,
 
     #[arg(long)]
     pub mainline_sdks_top: PathBuf,
-
-    #[arg(long)]
-    pub bug: Bug,
 }
 
 #[derive(Args, Debug)]
 pub struct FinalizeResourcesArgs {
-    #[arg(long)]
-    pub api_level: ApiLevel,
-
-    #[arg(long)]
-    pub sdk_ext_version: SdkExtensionVersion,
-
-    #[arg(long)]
-    pub release_config: ReleaseConfig,
-
-    #[arg(long)]
-    pub android_top: PathBuf,
-
-    #[arg(long)]
-    pub bug: Bug,
+    #[command(flatten)]
+    pub context: ContextArgs,
 }
