@@ -29,7 +29,7 @@ mod soong;
 mod unpack_module_sdks;
 
 pub use build_flag::get_build_flag;
-pub use git::{git_commit, strip_common_indentation};
+pub use git::{git_commit, git_reset_and_clean, strip_common_indentation};
 pub use soong::soong;
 pub use unpack_module_sdks::unpack_module_sdks;
 

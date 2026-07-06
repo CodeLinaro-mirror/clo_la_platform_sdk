@@ -107,6 +107,17 @@ pub fn git_commit<P: AsRef<Path>>(
     Ok(())
 }
 
+/// Reset and clean a git project of modified and unknown files.
+///
+/// Wrapper around `git reset --hard` and `git clean --fd`.
+#[allow(dead_code)]
+pub fn git_reset_and_clean<P: AsRef<Path>>(ctx: &Context, project: P) -> Result<(), Error> {
+    let cwd = ctx.android_top.join(project);
+    check_is_inside_work_tree(ctx, &cwd)?;
+    fork_and_exec(&ctx.console, &cwd, &argv(ctx, &["reset", "--hard"]), NO_INPUT, NO_OUTPUT)?;
+    fork_and_exec(&ctx.console, &cwd, &argv(ctx, &["clean", "--force", "-d"]), NO_INPUT, NO_OUTPUT)
+}
+
 fn argv<'a>(ctx: &Context, args: &'a [&'a str]) -> Vec<&'a str> {
     let mut v = match ctx.mode {
         RunMode::Local => vec!["git"],
@@ -166,5 +177,53 @@ mod tests {
             .unwrap();
         let expected = b"* finalization\n";
         assert!(output.windows(expected.len()).any(|w| w == expected));
+    }
+
+    #[test]
+    fn test_git_reset_and_clean() {
+        // setup git dir
+        let root = tempfile::tempdir().unwrap();
+        let ctx = dummy_context(root.path());
+        fork_and_exec(&ctx.console, &root, &argv(&ctx, &["init"]), NO_INPUT, NO_OUTPUT).unwrap();
+        fs::write(root.path().join("a.txt"), "hello").unwrap();
+        fork_and_exec(&ctx.console, &root, &argv(&ctx, &["add", "a.txt"]), NO_INPUT, NO_OUTPUT)
+            .unwrap();
+        fork_and_exec(
+            &ctx.console,
+            &root,
+            &argv(&ctx, &["commit", "--message=Initial commit"]),
+            NO_INPUT,
+            NO_OUTPUT,
+        )
+        .unwrap();
+
+        // modify files
+        fs::write(root.path().join("a.txt"), "modified").unwrap();
+        fs::write(root.path().join("b.txt"), "added").unwrap();
+        let mut output = vec![];
+        fork_and_exec(
+            &ctx.console,
+            &root,
+            &argv(&ctx, &["status", "--short"]),
+            NO_INPUT,
+            Some(&mut output),
+        )
+        .unwrap();
+        let output = String::from_utf8(output).unwrap();
+        assert_eq!(output, " M a.txt\n?? b.txt\n");
+
+        // throw away modifications
+        git_reset_and_clean(&ctx, root.path()).unwrap();
+        let mut output = vec![];
+        fork_and_exec(
+            &ctx.console,
+            &root,
+            &argv(&ctx, &["status", "--short"]),
+            NO_INPUT,
+            Some(&mut output),
+        )
+        .unwrap();
+        let output = String::from_utf8(output).unwrap();
+        assert_eq!(output, "");
     }
 }
