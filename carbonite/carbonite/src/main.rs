@@ -16,6 +16,7 @@
 
 mod cli;
 mod finalize_module_sdks;
+mod finalize_platform_sdk;
 mod finalize_resources;
 
 use anyhow::Result;
@@ -33,6 +34,10 @@ fn main() -> Result<()> {
         cli::Commands::FinalizeResources(args) => {
             let ctx = Context::from(args.context);
             finalize_resources::run(&ctx)?;
+        }
+        cli::Commands::FinalizePlatformSdk(args) => {
+            let ctx = Context::from(args.context);
+            finalize_platform_sdk::run(&ctx, args.dist_dir)?;
         }
     }
 

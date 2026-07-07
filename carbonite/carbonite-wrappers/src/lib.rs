@@ -28,12 +28,14 @@ mod finalize_res;
 mod git;
 mod soong;
 mod unpack_module_sdks;
+mod unpack_platform_sdk;
 
 pub use build_flag::{get_build_flag, set_build_flags, set_build_flags_temporarily};
 pub use finalize_res::finalize_res;
 pub use git::{git_commit, git_reset_and_clean, strip_common_indentation};
 pub use soong::soong;
 pub use unpack_module_sdks::unpack_module_sdks;
+pub use unpack_platform_sdk::unpack_platform_sdk;
 
 const NO_INPUT: Option<&[u8]> = None;
 

@@ -65,9 +65,11 @@ impl From<ContextArgs> for Context {
 }
 
 #[derive(Subcommand, Debug)]
+#[allow(clippy::enum_variant_names)]
 pub enum Commands {
     FinalizeModuleSdks(FinalizeModuleSdksArgs),
     FinalizeResources(FinalizeResourcesArgs),
+    FinalizePlatformSdk(FinalizePlatformSdkArgs),
 }
 
 #[derive(Args, Debug)]
@@ -83,4 +85,13 @@ pub struct FinalizeModuleSdksArgs {
 pub struct FinalizeResourcesArgs {
     #[command(flatten)]
     pub context: ContextArgs,
+}
+
+#[derive(Args, Debug)]
+pub struct FinalizePlatformSdkArgs {
+    #[command(flatten)]
+    pub context: ContextArgs,
+
+    #[arg(long)]
+    pub dist_dir: PathBuf,
 }
