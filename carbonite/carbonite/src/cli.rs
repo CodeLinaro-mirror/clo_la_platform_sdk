@@ -70,6 +70,7 @@ pub enum Commands {
     FinalizeModuleSdks(FinalizeModuleSdksArgs),
     FinalizeResources(FinalizeResourcesArgs),
     FinalizePlatformSdk(FinalizePlatformSdkArgs),
+    UpdateReleaseConfigs(UpdateReleaseConfigsArgs),
 }
 
 #[derive(Args, Debug)]
@@ -94,4 +95,10 @@ pub struct FinalizePlatformSdkArgs {
 
     #[arg(long)]
     pub dist_dir: PathBuf,
+}
+
+#[derive(Args, Debug)]
+pub struct UpdateReleaseConfigsArgs {
+    #[command(flatten)]
+    pub context: ContextArgs,
 }

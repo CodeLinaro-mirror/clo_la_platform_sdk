@@ -21,6 +21,7 @@ default-run = "carbonite"
 [dependencies]
 anyhow = { workspace = true }
 carbonite-common = { workspace = true }
+carbonite-patches = { workspace = true }
 carbonite-wrappers = { workspace = true }
 clap = { workspace = true, features = ["derive"] }
 

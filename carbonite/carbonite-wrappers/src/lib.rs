@@ -25,6 +25,7 @@ use carbonite_common::{Console, Error};
 
 mod build_flag;
 mod finalize_res;
+mod gen_sdk;
 mod git;
 mod soong;
 mod unpack_module_sdks;
@@ -32,6 +33,7 @@ mod unpack_platform_sdk;
 
 pub use build_flag::{get_build_flag, set_build_flags, set_build_flags_temporarily};
 pub use finalize_res::finalize_res;
+pub use gen_sdk::gen_sdk;
 pub use git::{git_apply_patches, git_commit, git_reset_and_clean, strip_common_indentation};
 pub use soong::soong;
 pub use unpack_module_sdks::unpack_module_sdks;

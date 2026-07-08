@@ -21,12 +21,10 @@ rust_defaults {
     name: "carbonite_defaults",
     edition: "2024",
     crate_root: "src/main.rs",
-    srcs: [
-        "src/main.rs",
-    ],
     rustlibs: [
         "libanyhow",
         "libcarbonite_common",
+        "libcarbonite_patches",
         "libcarbonite_wrappers",
         "libclap",
     ],

@@ -18,6 +18,7 @@ mod cli;
 mod finalize_module_sdks;
 mod finalize_platform_sdk;
 mod finalize_resources;
+mod update_release_configs;
 
 use anyhow::Result;
 use carbonite_common::Context;
@@ -38,6 +39,10 @@ fn main() -> Result<()> {
         cli::Commands::FinalizePlatformSdk(args) => {
             let ctx = Context::from(args.context);
             finalize_platform_sdk::run(&ctx, args.dist_dir)?;
+        }
+        cli::Commands::UpdateReleaseConfigs(args) => {
+            let ctx = Context::from(args.context);
+            update_release_configs::run(&ctx)?;
         }
     }
 
