@@ -16,4 +16,4 @@ Specifically, crates on the same level must not depend on each other.
   * Layer 3: carbonite
   * Layer 2: carbonite-wrappers
   * Layer 1: carbonite-testing
-  * Layer 0: carbonite-common
+  * Layer 0: carbonite-common carbonite-patches
