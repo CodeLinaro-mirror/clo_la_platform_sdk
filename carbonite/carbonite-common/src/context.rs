@@ -79,4 +79,15 @@ impl Context {
             mode: self.mode.clone(),
         }
     }
+
+    /// Get the URL to the current build
+    ///
+    /// Suitable for including in git commit messages.
+    pub fn build_url(&self) -> String {
+        match self.mode {
+            RunMode::Testing => "test build".to_string(),
+            RunMode::Local => "local build".to_string(),
+            RunMode::BuildServer(id) => format!("ab/{id}"),
+        }
+    }
 }

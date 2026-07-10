@@ -25,12 +25,14 @@ pub fn run<P: AsRef<Path>>(ctx: &Context, mainline_sdks_top: P) -> Result<()> {
     Finalize SDK extension {}
 
     Finalized as part of Android {}.
+    Artifacts imported from {}.
 
     Bug: {}
     Test: N/A
     "#,
         ctx.sdk_ext_version,
         ctx.api_level,
+        &ctx.build_url(),
         ctx.bug,
     );
 

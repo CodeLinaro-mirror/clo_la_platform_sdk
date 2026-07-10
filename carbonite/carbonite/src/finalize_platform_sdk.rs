@@ -27,10 +27,15 @@ pub fn run<P: AsRef<Path>>(ctx: &Context, dist_dir: P) -> Result<()> {
         r#"
     Finalize platform SDK for Android {}
 
+    Finalized as part of Android {}.
+    Artifacts imported from {}.
+
     Bug: {}
     Test: N/A
     "#,
         ctx.api_level,
+        ctx.api_level,
+        &ctx.build_url(),
         ctx.bug,
     );
 
