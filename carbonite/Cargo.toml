@@ -1,0 +1,31 @@
+# Copyright (C) 2026 The Android Open Source Project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+[workspace]
+members = [
+    "carbonite",
+    "carbonite-common",
+    "carbonite-testing",
+    "carbonite-wrappers",
+]
+resolver = "2"
+
+[workspace.dependencies]
+carbonite-common = { path = "carbonite-common" }
+carbonite-testing = { path = "carbonite-testing" }
+carbonite-wrappers = { path = "carbonite-wrappers" }
+clap = { path = "../../external/rust/android-crates-io/crates/clap" }
+tempfile = { path = "../../external/rust/android-crates-io/crates/tempfile" }
+thiserror = { path = "../../external/rust/android-crates-io/crates/thiserror" }
+zip = { path = "../../external/rust/android-crates-io/crates/zip" }
