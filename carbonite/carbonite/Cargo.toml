@@ -16,8 +16,15 @@
 name = "carbonite"
 version = "0.1.0"
 edition = "2024"
+default-run = "carbonite"
 
 [dependencies]
+anyhow = { workspace = true }
 carbonite-common = { workspace = true }
+carbonite-patches = { workspace = true }
 carbonite-wrappers = { workspace = true }
 clap = { workspace = true, features = ["derive"] }
+
+[dev-dependencies]
+carbonite-testing = { workspace = true }
+tempfile = { workspace = true }

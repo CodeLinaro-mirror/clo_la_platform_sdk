@@ -19,7 +19,7 @@ use std::path::PathBuf;
 use crate::{ApiLevel, Bug, Console, ReleaseConfig, SdkExtensionVersion};
 
 /// The environment carbonite is currently running in
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone)]
 pub enum RunMode {
     /// carbonite is running in unit test mode
     Testing,
@@ -63,4 +63,31 @@ pub struct Context {
     /// The mode carbonite is currently running in. Used to tweak the behaviour; these tweaks should
     /// be kept at an absolute minimum
     pub mode: RunMode,
+}
+
+impl Context {
+    /// Create a clone of this Context that is disconnected from the console
+    pub fn dummy_clone(&self) -> Context {
+        Context {
+            api_level: self.api_level.clone(),
+            sdk_ext_version: self.sdk_ext_version.clone(),
+            release_config: self.release_config.clone(),
+            android_top: self.android_top.clone(),
+            branch: self.branch.clone(),
+            bug: self.bug.clone(),
+            console: Console {}, // TODO: use a "/dev/null console" once Console becomes more mature
+            mode: self.mode.clone(),
+        }
+    }
+
+    /// Get the URL to the current build
+    ///
+    /// Suitable for including in git commit messages.
+    pub fn build_url(&self) -> String {
+        match self.mode {
+            RunMode::Testing => "test build".to_string(),
+            RunMode::Local => "local build".to_string(),
+            RunMode::BuildServer(id) => format!("ab/{id}"),
+        }
+    }
 }

@@ -21,11 +21,10 @@ rust_defaults {
     name: "carbonite_defaults",
     edition: "2024",
     crate_root: "src/main.rs",
-    srcs: [
-        "src/main.rs",
-    ],
     rustlibs: [
+        "libanyhow",
         "libcarbonite_common",
+        "libcarbonite_patches",
         "libcarbonite_wrappers",
         "libclap",
     ],
@@ -34,10 +33,19 @@ rust_defaults {
 rust_binary_host {
     name: "carbonite",
     defaults: ["carbonite_defaults"],
+    visibility: ["//visibility:private"],
 }
 
 rust_test_host {
     name: "carbonite_test",
     defaults: ["carbonite_defaults"],
+    rustlibs: [
+        "libcarbonite_testing",
+        "libtempfile",
+    ],
+    required: [
+        "unpack-module-sdks",
+    ],
     test_suites: ["general-tests"],
+    visibility: ["//visibility:private"],
 }

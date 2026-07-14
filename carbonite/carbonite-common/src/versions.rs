@@ -59,6 +59,13 @@ impl Display for ApiLevel {
     }
 }
 
+impl ApiLevel {
+    /// True if this ApiLevel represents a major release (as opposed to a minor release)
+    pub fn is_major(&self) -> bool {
+        self.minor == 0
+    }
+}
+
 /// An SDK extension version, e.g. "23"
 #[derive(Clone, Debug, PartialEq)]
 pub struct SdkExtensionVersion(pub u32);
@@ -132,6 +139,13 @@ mod tests {
             ApiLevel::from_str("1.2.3"),
             Err("invalid API level format '1.2.3': must be 'MAJOR' or 'MAJOR.MINOR', where MAJOR is a non-zero unsigned integer and MINOR is an unsigned integer".to_string())
         );
+    }
+
+    #[test]
+    fn test_apilevel_is_major() {
+        assert!(ApiLevel::from_str("1").unwrap().is_major());
+        assert!(ApiLevel::from_str("1.0").unwrap().is_major());
+        assert!(!ApiLevel::from_str("1.1").unwrap().is_major());
     }
 
     #[test]

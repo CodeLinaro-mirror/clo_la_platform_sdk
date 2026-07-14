@@ -43,7 +43,7 @@ impl std::str::FromStr for ReleaseConfig {
 }
 
 /// A buganizer bug. Represents the $number part of b/$number.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Bug(pub u32);
 
 impl FromStr for Bug {

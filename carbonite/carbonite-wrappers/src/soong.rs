@@ -43,6 +43,11 @@ fn real_soong(ctx: &Context, targets: &[&str]) -> Result<(), Error> {
     fork_and_exec(&ctx.console, &ctx.android_top, &argv, NO_INPUT, NO_OUTPUT)
 }
 
-fn fake_soong(_targets: &[&str]) {
-    panic!("no fake soong rule for any targets yet");
+fn fake_soong(targets: &[&str]) {
+    for target in targets {
+        match *target {
+            "unpack-module-sdks" => {}
+            _ => panic!("no fake soong rule for `{}`", target),
+        }
+    }
 }

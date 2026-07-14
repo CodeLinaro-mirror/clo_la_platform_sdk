@@ -16,26 +16,35 @@
 
 mod cli;
 mod finalize_module_sdks;
+mod finalize_platform_sdk;
+mod finalize_resources;
+mod update_release_configs;
 
-use carbonite_common::{Bug, Console, Context, RunMode};
+use anyhow::Result;
+use carbonite_common::Context;
 use clap::Parser;
 
-fn main() {
+fn main() -> Result<()> {
     let args = cli::Cli::parse();
 
     match args.command {
         cli::Commands::FinalizeModuleSdks(args) => {
-            let ctx = Context {
-                console: Console {},
-                api_level: args.api_level,
-                sdk_ext_version: args.sdk_ext_version,
-                release_config: args.release_config,
-                android_top: args.android_top,
-                branch: "finalization".to_string(),
-                bug: Bug(1234),
-                mode: RunMode::Local,
-            };
-            finalize_module_sdks::run(&ctx);
+            let ctx = Context::from(args.context);
+            finalize_module_sdks::run(&ctx, args.mainline_sdks_top)?;
+        }
+        cli::Commands::FinalizeResources(args) => {
+            let ctx = Context::from(args.context);
+            finalize_resources::run(&ctx)?;
+        }
+        cli::Commands::FinalizePlatformSdk(args) => {
+            let ctx = Context::from(args.context);
+            finalize_platform_sdk::run(&ctx, args.dist_dir)?;
+        }
+        cli::Commands::UpdateReleaseConfigs(args) => {
+            let ctx = Context::from(args.context);
+            update_release_configs::run(&ctx)?;
         }
     }
+
+    Ok(())
 }

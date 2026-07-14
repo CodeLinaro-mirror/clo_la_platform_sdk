@@ -14,11 +14,48 @@
 
 //! Wrappers around `git`
 
-use std::path::Path;
+use std::{io::Read, path::Path};
 
 use carbonite_common::{Context, Error, RunMode};
 
 use crate::{NO_INPUT, NO_OUTPUT, fork_and_exec};
+
+/// Format a git commit message.
+///
+/// Will remove leading and trailing whitespace from the entire message, and for each line, remove
+/// the shortest common leading whitespace.
+#[macro_export]
+macro_rules! git_commit_format {
+    ($fmt:expr $(, $args:expr)* $(,)?) => {{
+        let formatted = format!($fmt, $($args),*);
+        $crate::strip_common_indentation(&formatted)
+    }};
+}
+
+/// Remove shortest leading whitespace from each line.
+pub fn strip_common_indentation(input: &str) -> String {
+    let lines: Vec<&str> = input.lines().collect();
+
+    let min_indent = lines
+        .iter()
+        .filter(|line| !line.trim().is_empty()) // ignore blank lines
+        .map(|line| line.len() - line.trim_start().len())
+        .min()
+        .unwrap_or(0);
+
+    let result: Vec<String> = lines
+        .into_iter()
+        .map(|line| {
+            if line.len() >= min_indent {
+                line[min_indent..].to_string()
+            } else {
+                line.trim_start().to_string()
+            }
+        })
+        .collect();
+
+    result.join("\n").trim().to_string()
+}
 
 /// Create a git commit.
 ///
@@ -31,31 +68,7 @@ pub fn git_commit<P: AsRef<Path>>(
 ) -> Result<(), Error> {
     let cwd = ctx.android_top.join(project);
     check_is_inside_work_tree(ctx, &cwd)?;
-
-    let mut output = vec![];
-    fork_and_exec(&ctx.console, &cwd, &argv(ctx, &["branch"]), NO_INPUT, Some(&mut output))?;
-    let output = String::from_utf8(output).map_err(|_| Error::ChildNonUtf8)?;
-    let lines: Vec<_> = output.lines().collect();
-
-    if lines.contains(&format!("* {}", ctx.branch).as_ref()) {
-        // already on the right branch, nothing to do
-    } else if lines.contains(&format!("  {}", ctx.branch).as_ref()) {
-        fork_and_exec(
-            &ctx.console,
-            &cwd,
-            &argv(ctx, &["checkout", &ctx.branch]),
-            NO_INPUT,
-            NO_OUTPUT,
-        )?;
-    } else {
-        fork_and_exec(
-            &ctx.console,
-            &cwd,
-            &argv(ctx, &["checkout", "-b", &ctx.branch]),
-            NO_INPUT,
-            NO_OUTPUT,
-        )?;
-    }
+    switch_to_topic_branch(ctx, &cwd)?;
 
     fork_and_exec(&ctx.console, &cwd, &argv(ctx, &["add", "."]), NO_INPUT, NO_OUTPUT)?;
 
@@ -64,6 +77,37 @@ pub fn git_commit<P: AsRef<Path>>(
         &cwd,
         &argv(ctx, &["commit", "--file=-"]),
         Some(commit_msg.as_bytes()),
+        NO_OUTPUT,
+    )?;
+
+    Ok(())
+}
+
+/// Reset and clean a git project of modified and unknown files.
+///
+/// Wrapper around `git reset --hard` and `git clean --fd`.
+pub fn git_reset_and_clean<P: AsRef<Path>>(ctx: &Context, project: P) -> Result<(), Error> {
+    let cwd = ctx.android_top.join(project);
+    check_is_inside_work_tree(ctx, &cwd)?;
+    fork_and_exec(&ctx.console, &cwd, &argv(ctx, &["reset", "--hard"]), NO_INPUT, NO_OUTPUT)?;
+    fork_and_exec(&ctx.console, &cwd, &argv(ctx, &["clean", "--force", "-d"]), NO_INPUT, NO_OUTPUT)
+}
+
+/// Apply one or more patches in a git project. Will create and switch to `ctx.branch` if needed.
+pub fn git_apply_patches<P: AsRef<Path>, R: Read + Copy>(
+    ctx: &Context,
+    project: P,
+    patches: R,
+) -> Result<(), Error> {
+    let cwd = ctx.android_top.join(project);
+    check_is_inside_work_tree(ctx, &cwd)?;
+    switch_to_topic_branch(ctx, &cwd)?;
+
+    fork_and_exec(
+        &ctx.console,
+        &cwd,
+        &argv(ctx, &["am", "--whitespace=nowarn"]),
+        Some(patches),
         NO_OUTPUT,
     )?;
 
@@ -98,6 +142,35 @@ fn check_is_inside_work_tree<P: AsRef<Path>>(ctx: &Context, path: P) -> Result<(
     .map_err(|_| Error::NotAGitProject(path.as_ref().to_string_lossy().to_string()))
 }
 
+fn switch_to_topic_branch<P: AsRef<Path>>(ctx: &Context, path: P) -> Result<(), Error> {
+    let mut output = vec![];
+    fork_and_exec(&ctx.console, &path, &argv(ctx, &["branch"]), NO_INPUT, Some(&mut output))?;
+    let output = String::from_utf8(output).map_err(|_| Error::ChildNonUtf8)?;
+    let lines: Vec<_> = output.lines().collect();
+
+    if lines.contains(&format!("* {}", ctx.branch).as_ref()) {
+        // already on the right branch, nothing to do
+    } else if lines.contains(&format!("  {}", ctx.branch).as_ref()) {
+        fork_and_exec(
+            &ctx.console,
+            &path,
+            &argv(ctx, &["checkout", &ctx.branch]),
+            NO_INPUT,
+            NO_OUTPUT,
+        )?;
+    } else {
+        fork_and_exec(
+            &ctx.console,
+            &path,
+            &argv(ctx, &["checkout", "-b", &ctx.branch]),
+            NO_INPUT,
+            NO_OUTPUT,
+        )?;
+    }
+
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -128,6 +201,138 @@ mod tests {
         fork_and_exec(&ctx.console, &root, &argv(&ctx, &["branch"]), NO_INPUT, Some(&mut output))
             .unwrap();
         let expected = b"* finalization\n";
+        assert!(output.windows(expected.len()).any(|w| w == expected));
+    }
+
+    #[test]
+    fn test_git_reset_and_clean() {
+        // setup git dir
+        let root = tempfile::tempdir().unwrap();
+        let ctx = dummy_context(root.path());
+        fork_and_exec(&ctx.console, &root, &argv(&ctx, &["init"]), NO_INPUT, NO_OUTPUT).unwrap();
+        fs::write(root.path().join("a.txt"), "hello").unwrap();
+        fork_and_exec(&ctx.console, &root, &argv(&ctx, &["add", "a.txt"]), NO_INPUT, NO_OUTPUT)
+            .unwrap();
+        fork_and_exec(
+            &ctx.console,
+            &root,
+            &argv(&ctx, &["commit", "--message=Initial commit"]),
+            NO_INPUT,
+            NO_OUTPUT,
+        )
+        .unwrap();
+
+        // modify files
+        fs::write(root.path().join("a.txt"), "modified").unwrap();
+        fs::write(root.path().join("b.txt"), "added").unwrap();
+        let mut output = vec![];
+        fork_and_exec(
+            &ctx.console,
+            &root,
+            &argv(&ctx, &["status", "--short"]),
+            NO_INPUT,
+            Some(&mut output),
+        )
+        .unwrap();
+        let output = String::from_utf8(output).unwrap();
+        assert_eq!(output, " M a.txt\n?? b.txt\n");
+
+        // throw away modifications
+        git_reset_and_clean(&ctx, root.path()).unwrap();
+        let mut output = vec![];
+        fork_and_exec(
+            &ctx.console,
+            &root,
+            &argv(&ctx, &["status", "--short"]),
+            NO_INPUT,
+            Some(&mut output),
+        )
+        .unwrap();
+        let output = String::from_utf8(output).unwrap();
+        assert_eq!(output, "");
+    }
+
+    #[test]
+    fn test_git_apply_patches() {
+        // setup git dir
+        let root = tempfile::tempdir().unwrap();
+        let ctx = dummy_context(root.path());
+        fork_and_exec(&ctx.console, &root, &argv(&ctx, &["init"]), NO_INPUT, NO_OUTPUT).unwrap();
+        fs::write(root.path().join("a.txt"), "hello").unwrap();
+        fork_and_exec(&ctx.console, &root, &argv(&ctx, &["add", "a.txt"]), NO_INPUT, NO_OUTPUT)
+            .unwrap();
+        fork_and_exec(
+            &ctx.console,
+            &root,
+            &argv(&ctx, &["commit", "--message=Initial commit"]),
+            NO_INPUT,
+            NO_OUTPUT,
+        )
+        .unwrap();
+
+        // apply patches
+        let patches = r#"
+From bcbcd39382c390a4c4986da66ca891f0ab4bf883 Mon Sep 17 00:00:00 2001
+From: Foo Bar <foo@bar.com>
+Date: Wed, 8 Jul 2026 08:05:45 +0000
+Subject: [PATCH 1/2] Modify a.txt
+
+---
+ a.txt | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/a.txt b/a.txt
+index b6fc4c620b6..d84012fbd84 100644
+--- a/a.txt
++++ b/a.txt
+@@ -1 +1 @@
+-hello
+\ No newline at end of file
++modified
+\ No newline at end of file
+--
+1.0
+
+From 191fdbdd66ab9a0c2d8623e9986a79916d9e9748 Mon Sep 17 00:00:00 2001
+From: Foo Bar <foo@bar.com>
+Date: Wed, 8 Jul 2026 08:06:00 +0000
+Subject: [PATCH 2/2] Add b.txt
+
+---
+ b.txt | 1 +
+ 1 file changed, 1 insertion(+)
+ create mode 100644 b.txt
+
+diff --git a/b.txt b/b.txt
+new file mode 100644
+index 00000000000..3e5126c4e76
+--- /dev/null
++++ b/b.txt
+@@ -0,0 +1 @@
++new
+\ No newline at end of file
+--
+1.0
+        "#;
+        git_apply_patches(&ctx, root.path(), patches.as_bytes()).unwrap();
+
+        // verify results
+        let mut output = vec![];
+        fork_and_exec(&ctx.console, &root, &argv(&ctx, &["branch"]), NO_INPUT, Some(&mut output))
+            .unwrap();
+        let expected = b"* finalization\n";
+        assert!(output.windows(expected.len()).any(|w| w == expected));
+
+        let mut output = vec![];
+        fork_and_exec(
+            &ctx.console,
+            &root,
+            &argv(&ctx, &["log", "--format=%s"]),
+            NO_INPUT,
+            Some(&mut output),
+        )
+        .unwrap();
+        let expected = b"Add b.txt\nModify a.txt\nInitial commit\n";
         assert!(output.windows(expected.len()).any(|w| w == expected));
     }
 }

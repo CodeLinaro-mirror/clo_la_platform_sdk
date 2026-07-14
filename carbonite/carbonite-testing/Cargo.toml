@@ -17,6 +17,10 @@ name = "carbonite-testing"
 version = "0.1.0"
 edition = "2024"
 
+[[bin]]
+name = "dummy-android-tree"
+path = "src/bin/dummy_android_tree.rs"
+
 [dependencies]
 carbonite-common = { workspace = true }
 tempfile = { workspace = true }

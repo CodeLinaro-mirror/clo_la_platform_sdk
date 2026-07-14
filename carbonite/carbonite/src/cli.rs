@@ -14,7 +14,9 @@
 
 //! Command line interface definition
 
-use carbonite_common::{ApiLevel, ReleaseConfig, SdkExtensionVersion};
+use carbonite_common::{
+    ApiLevel, Bug, Console, Context, ReleaseConfig, RunMode, SdkExtensionVersion,
+};
 use clap::{Args, Parser, Subcommand};
 use std::path::PathBuf;
 
@@ -26,13 +28,8 @@ pub struct Cli {
     pub command: Commands,
 }
 
-#[derive(Subcommand, Debug)]
-pub enum Commands {
-    FinalizeModuleSdks(FinalizeModuleSdksArgs),
-}
-
 #[derive(Args, Debug)]
-pub struct FinalizeModuleSdksArgs {
+pub struct ContextArgs {
     #[arg(long)]
     pub api_level: ApiLevel,
 
@@ -44,4 +41,64 @@ pub struct FinalizeModuleSdksArgs {
 
     #[arg(long)]
     pub android_top: PathBuf,
+
+    #[arg(long)]
+    pub bug: Bug,
+}
+
+impl From<ContextArgs> for Context {
+    fn from(args: ContextArgs) -> Self {
+        Context {
+            api_level: args.api_level,
+            sdk_ext_version: args.sdk_ext_version,
+            release_config: args.release_config,
+            android_top: args.android_top,
+            branch: "finalization".to_string(),
+            bug: args.bug,
+            console: Console {},
+            mode: match option_env!("BUILD_NUMBER") {
+                Some(value) => RunMode::BuildServer(value),
+                None => RunMode::Local,
+            },
+        }
+    }
+}
+
+#[derive(Subcommand, Debug)]
+#[allow(clippy::enum_variant_names)]
+pub enum Commands {
+    FinalizeModuleSdks(FinalizeModuleSdksArgs),
+    FinalizeResources(FinalizeResourcesArgs),
+    FinalizePlatformSdk(FinalizePlatformSdkArgs),
+    UpdateReleaseConfigs(UpdateReleaseConfigsArgs),
+}
+
+#[derive(Args, Debug)]
+pub struct FinalizeModuleSdksArgs {
+    #[command(flatten)]
+    pub context: ContextArgs,
+
+    #[arg(long)]
+    pub mainline_sdks_top: PathBuf,
+}
+
+#[derive(Args, Debug)]
+pub struct FinalizeResourcesArgs {
+    #[command(flatten)]
+    pub context: ContextArgs,
+}
+
+#[derive(Args, Debug)]
+pub struct FinalizePlatformSdkArgs {
+    #[command(flatten)]
+    pub context: ContextArgs,
+
+    #[arg(long)]
+    pub dist_dir: PathBuf,
+}
+
+#[derive(Args, Debug)]
+pub struct UpdateReleaseConfigsArgs {
+    #[command(flatten)]
+    pub context: ContextArgs,
 }

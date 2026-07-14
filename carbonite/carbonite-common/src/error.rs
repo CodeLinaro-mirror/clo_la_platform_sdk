@@ -35,6 +35,10 @@ pub enum Error {
     #[error("non-utf8 data")]
     ChildNonUtf8,
 
+    /// Child output did not contain expected data.
+    #[error("child output did not contain expected data: {0}")]
+    ChildMissingExpectedOutput(String),
+
     /// Tried to run a git command outside a git project.
     #[error("Not a git project: {0}")]
     NotAGitProject(String),

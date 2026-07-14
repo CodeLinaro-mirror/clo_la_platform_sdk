@@ -19,6 +19,7 @@ edition = "2024"
 
 [dependencies]
 carbonite-common = { workspace = true }
+regex = { workspace = true }
 
 [dev-dependencies]
 carbonite-testing = { workspace = true }
