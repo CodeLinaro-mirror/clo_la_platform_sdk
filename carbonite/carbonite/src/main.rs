@@ -18,6 +18,7 @@ mod cli;
 mod finalize_module_sdks;
 mod finalize_platform_sdk;
 mod finalize_resources;
+mod prepare_build_server;
 mod update_release_configs;
 
 use anyhow::Result;
@@ -43,6 +44,10 @@ fn main() -> Result<()> {
         cli::Commands::UpdateReleaseConfigs(args) => {
             let ctx = Context::from(args.context);
             update_release_configs::run(&ctx)?;
+        }
+        cli::Commands::PrepareBuildServer(args) => {
+            let ctx = Context::from(args.context);
+            prepare_build_server::run(&ctx)?;
         }
     }
 
