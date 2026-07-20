@@ -71,6 +71,7 @@ pub enum Commands {
     FinalizeResources(FinalizeResourcesArgs),
     FinalizePlatformSdk(FinalizePlatformSdkArgs),
     UpdateReleaseConfigs(UpdateReleaseConfigsArgs),
+    PrepareBuildServer(PrepareBuildServerArgs),
 }
 
 #[derive(Args, Debug)]
@@ -99,6 +100,12 @@ pub struct FinalizePlatformSdkArgs {
 
 #[derive(Args, Debug)]
 pub struct UpdateReleaseConfigsArgs {
+    #[command(flatten)]
+    pub context: ContextArgs,
+}
+
+#[derive(Args, Debug)]
+pub struct PrepareBuildServerArgs {
     #[command(flatten)]
     pub context: ContextArgs,
 }

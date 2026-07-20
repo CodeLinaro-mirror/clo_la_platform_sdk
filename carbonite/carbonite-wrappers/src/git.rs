@@ -114,6 +114,29 @@ pub fn git_apply_patches<P: AsRef<Path>, R: Read + Copy>(
     Ok(())
 }
 
+/// Replace a .git worktree file with a .git directory. Any git history will be lost.
+///
+/// Intended to only be used on build servers.
+pub fn git_worktree_to_git_dir<P: AsRef<Path>>(ctx: &Context, project: P) -> Result<(), Error> {
+    let cwd = ctx.android_top.join(project);
+    check_is_inside_work_tree(ctx, &cwd)?;
+
+    // .git is a regular file on build servers (which use git worktrees)
+    fork_and_exec(&ctx.console, &cwd, &["rm", ".git"], NO_INPUT, NO_OUTPUT)?;
+    fork_and_exec(&ctx.console, &cwd, &argv(ctx, &["init"]), NO_INPUT, NO_OUTPUT)?;
+    fork_and_exec(&ctx.console, &cwd, &argv(ctx, &["add", "."]), NO_INPUT, NO_OUTPUT)?;
+    fork_and_exec(
+        &ctx.console,
+        &cwd,
+        &argv(ctx, &["commit", "--quiet", "--allow-empty", "-m", "base commit"]),
+        NO_INPUT,
+        NO_OUTPUT,
+    )?;
+    fork_and_exec(&ctx.console, &cwd, &argv(ctx, &["tag", "goog/main"]), NO_INPUT, NO_OUTPUT)?;
+
+    Ok(())
+}
+
 fn argv<'a>(ctx: &Context, args: &'a [&'a str]) -> Vec<&'a str> {
     let mut v = match ctx.mode {
         RunMode::Local => vec!["git"],
@@ -333,6 +356,72 @@ index 00000000000..3e5126c4e76
         )
         .unwrap();
         let expected = b"Add b.txt\nModify a.txt\nInitial commit\n";
+        assert!(output.windows(expected.len()).any(|w| w == expected));
+    }
+
+    #[test]
+    fn test_git_worktree_to_git_dir() {
+        // setup initial git dir
+        let root = tempfile::tempdir().unwrap();
+        let ctx = dummy_context(root.path());
+        fork_and_exec(&ctx.console, &root, &argv(&ctx, &["init"]), NO_INPUT, NO_OUTPUT).unwrap();
+        fork_and_exec(
+            &ctx.console,
+            &root,
+            &argv(&ctx, &["commit", "--allow-empty", "-m", "Initial commit"]),
+            NO_INPUT,
+            NO_OUTPUT,
+        )
+        .unwrap();
+        fs::write(root.path().join("a.txt"), "hello").unwrap();
+        fork_and_exec(&ctx.console, &root, &argv(&ctx, &["add", "a.txt"]), NO_INPUT, NO_OUTPUT)
+            .unwrap();
+        fork_and_exec(
+            &ctx.console,
+            &root,
+            &argv(&ctx, &["commit", "-m", "Add a.txt"]),
+            NO_INPUT,
+            NO_OUTPUT,
+        )
+        .unwrap();
+
+        // setup worktree
+        let worktree_root = tempfile::tempdir().unwrap();
+        fork_and_exec(
+            &ctx.console,
+            &root,
+            &argv(&ctx, &["worktree", "add", "-b", "foo", worktree_root.path().to_str().unwrap()]),
+            NO_INPUT,
+            NO_OUTPUT,
+        )
+        .unwrap();
+
+        // verify worktree
+        let ctx = dummy_context(worktree_root.path());
+        let mut output = vec![];
+        fork_and_exec(
+            &ctx.console,
+            &worktree_root,
+            &argv(&ctx, &["log", "--format=%s"]),
+            NO_INPUT,
+            Some(&mut output),
+        )
+        .unwrap();
+        let expected = b"Add a.txt\nInitial commit\n";
+        assert!(output.windows(expected.len()).any(|w| w == expected));
+
+        // convert worktree to git dir (and lose the original git history)
+        git_worktree_to_git_dir(&ctx, ".").unwrap();
+        let mut output = vec![];
+        fork_and_exec(
+            &ctx.console,
+            &worktree_root,
+            &argv(&ctx, &["log", "--format=%s"]),
+            NO_INPUT,
+            Some(&mut output),
+        )
+        .unwrap();
+        let expected = b"base commit\n";
         assert!(output.windows(expected.len()).any(|w| w == expected));
     }
 }
