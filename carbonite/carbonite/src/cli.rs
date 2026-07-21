@@ -15,7 +15,8 @@
 //! Command line interface definition
 
 use carbonite_common::{
-    ApiLevel, Bug, Console, Context, ReleaseConfig, RunMode, SdkExtensionVersion,
+    ApiLevel, Bug, BuildId, BuildTarget, Console, Context, ReleaseConfig, RunMode,
+    SdkExtensionVersion,
 };
 use clap::{Args, Parser, Subcommand};
 use std::path::PathBuf;
@@ -72,6 +73,7 @@ pub enum Commands {
     FinalizePlatformSdk(FinalizePlatformSdkArgs),
     UpdateReleaseConfigs(UpdateReleaseConfigsArgs),
     PrepareBuildServer(PrepareBuildServerArgs),
+    DownloadPatches(DownloadPatchesArgs),
 }
 
 #[derive(Args, Debug)]
@@ -108,4 +110,16 @@ pub struct UpdateReleaseConfigsArgs {
 pub struct PrepareBuildServerArgs {
     #[command(flatten)]
     pub context: ContextArgs,
+}
+
+#[derive(Args, Debug)]
+pub struct DownloadPatchesArgs {
+    #[arg(long)]
+    pub build_id: BuildId,
+
+    #[arg(long)]
+    pub build_target: BuildTarget,
+
+    #[arg(long)]
+    pub patch_dir: PathBuf,
 }

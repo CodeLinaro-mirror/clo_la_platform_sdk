@@ -20,6 +20,7 @@ pub mod context;
 pub mod error;
 pub mod versions;
 
+use std::convert::Infallible;
 use std::fmt::Display;
 use std::str::FromStr;
 
@@ -57,5 +58,30 @@ impl FromStr for Bug {
 impl Display for Bug {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}", self.0)
+    }
+}
+
+/// A build server job. Each job contains multiple build targets.
+#[derive(Debug, Clone)]
+pub struct BuildId(pub usize);
+
+impl FromStr for BuildId {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let value = s.parse::<usize>().map_err(|_| format!("invalid BuildId '{}'", s))?;
+        Ok(BuildId(value))
+    }
+}
+
+/// The build target of a build server job.
+#[derive(Debug, Clone)]
+pub struct BuildTarget(pub String);
+
+impl FromStr for BuildTarget {
+    type Err = Infallible;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Ok(BuildTarget(s.to_string()))
     }
 }
