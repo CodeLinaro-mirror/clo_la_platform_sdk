@@ -40,9 +40,42 @@ pub struct PatchFile {
 /// Patches shipped with carbonite, to be applied during finalization. The order is important:
 /// patches will be applied in the order listed here.
 pub const BUNDLED_PATCHES: [PatchFile; 1] = [PatchFile {
-    contents: include_bytes!(
+    contents: validate_patch(include_bytes!(
         "../patches/frameworks/base/0001-Add-Build.VERSION_CODES_FULL.CINNAMON_BUN_2.patch"
-    ),
+    )),
     project: "frameworks/base",
     when: WhenToApply::Always,
 }];
+
+const fn validate_patch(bytes: &'static [u8]) -> &'static [u8] {
+    assert!(!contains_bytes(bytes, b"Change-Id:"), "Patch contains forbidden pattern 'Change-Id:'");
+    bytes
+}
+
+const fn contains_bytes(haystack: &[u8], needle: &[u8]) -> bool {
+    if needle.is_empty() {
+        return true;
+    }
+    if haystack.len() < needle.len() {
+        return false;
+    }
+
+    let mut i = 0;
+    while i <= haystack.len() - needle.len() {
+        let mut j = 0;
+        let mut matches = true;
+        while j < needle.len() {
+            if haystack[i + j] != needle[j] {
+                matches = false;
+                break;
+            }
+            j += 1;
+        }
+        if matches {
+            return true;
+        }
+        i += 1;
+    }
+
+    false
+}
