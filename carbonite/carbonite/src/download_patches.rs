@@ -16,13 +16,13 @@
 
 use anyhow::{Result, ensure};
 use carbonite_common::{BuildId, BuildTarget, Console};
-use carbonite_wrappers::fetch_artifact;
+use carbonite_wrappers::{fetch_artifact, latest_successful_build};
 use std::{fs, path::Path};
 
 pub fn run<P: AsRef<Path>>(
     console: &Console,
     patch_dir: P,
-    build_id: BuildId,
+    build_id: Option<BuildId>,
     build_target: BuildTarget,
 ) -> Result<()> {
     ensure!(
@@ -30,6 +30,10 @@ pub fn run<P: AsRef<Path>>(
         "patch dir '{}' exist (and this command would overwrite it)",
         patch_dir.as_ref().display()
     );
+    let build_id = match build_id {
+        Some(id) => id,
+        None => latest_successful_build(console, build_target.clone())?,
+    };
     fetch_artifact(console, patch_dir, build_id, build_target)?;
     Ok(())
 }

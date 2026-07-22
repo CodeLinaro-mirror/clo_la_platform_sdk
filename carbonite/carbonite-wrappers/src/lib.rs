@@ -33,7 +33,7 @@ mod unpack_module_sdks;
 mod unpack_platform_sdk;
 
 pub use build_flag::{get_build_flag, set_build_flags, set_build_flags_temporarily};
-pub use build_server::fetch_artifact;
+pub use build_server::{fetch_artifact, latest_successful_build};
 pub use finalize_res::finalize_res;
 pub use gen_sdk::gen_sdk;
 pub use git::{

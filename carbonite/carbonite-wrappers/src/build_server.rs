@@ -46,3 +46,32 @@ pub fn fetch_artifact<P: AsRef<Path>>(
     fs::rename(tempdir.path().join("patches"), patch_dir.as_ref())?;
     Ok(())
 }
+
+/// Call ab.par to find the latest successful build of `build_target` on the CI branch
+pub fn latest_successful_build(
+    console: &Console,
+    build_target: BuildTarget,
+) -> Result<BuildId, Error> {
+    let mut output = vec![];
+    fork_and_exec(
+        console,
+        ".",
+        &[
+            "/google/bin/releases/android/ab/ab.par",
+            "green_cl",
+            "--branch",
+            "git_main-sdk_finalization-release",
+            "--target",
+            &build_target.0,
+            "--custom_raw_format={o[buildId]}",
+        ],
+        NO_INPUT,
+        Some(&mut output),
+    )?;
+    let output = String::from_utf8(output).map_err(|_| Error::ChildNonUtf8)?;
+    let id = output
+        .trim()
+        .parse()
+        .map_err(|_| Error::ChildMissingExpectedOutput("valid usize".to_string()))?;
+    Ok(BuildId(id))
+}

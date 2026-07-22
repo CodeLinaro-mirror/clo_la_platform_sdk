@@ -115,9 +115,10 @@ pub struct PrepareBuildServerArgs {
 #[derive(Args, Debug)]
 pub struct DownloadPatchesArgs {
     #[arg(long)]
-    pub build_id: BuildId,
+    pub build_id: Option<BuildId>,
 
-    #[arg(long)]
+    // TODO: update the default_value once carbonite is running in CI
+    #[arg(long, default_value = "finalize-release-configs")]
     pub build_target: BuildTarget,
 
     #[arg(long)]
