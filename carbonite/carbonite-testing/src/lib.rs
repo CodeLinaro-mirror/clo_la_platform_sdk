@@ -62,10 +62,15 @@ pub static MAINLINE_MODULES_INFO: &str = r#"
 ///   - prebuilts/sdk/extensions/23: 23 is the latest finalized SDK extension version
 pub fn dummy_android_tree<P: AsRef<Path>>(root: P) -> TemporaryFileSystem {
     TemporaryFileSystemBuilder::new(&root)
-        // existing prebuilts/sdk dir
+        // mini android tree
+        .file("build/release/OWNERS")
+        .file("frameworks/base/core/api/current.txt")
+        .file("frameworks/base/core/java/android/os/Build.java")
+        .file("packages/modules/SdkExtensions/OWNERS")
         .file("prebuilts/sdk/37.0/finalized-flags.txt")
         .file_with_contents("prebuilts/sdk/extensions/README.md", b"- 22: Finalized together with Android 37.0 (all modules)\n")
         .file("prebuilts/sdk/extensions/23/public/art.jar")
+        .file("vendor/google_shared/build/release/OWNERS")
 
         // artifacts from building the mainline-module-sdks (AppSearch, SdkExtensions)
         .file_with_contents(
@@ -130,6 +135,10 @@ pub fn dummy_android_tree<P: AsRef<Path>>(root: P) -> TemporaryFileSystem {
                     ("sdk_library/system/framework-sdkextensions_annotations.zip", b"data48"),
                     ("snapshot-creation-build-number.txt", b"data49"),
                     ])
+                        .git_repo("build/release")
+                        .git_repo("frameworks/base")
+                        .git_repo("packages/modules/SdkExtensions")
                         .git_repo("prebuilts/sdk")
+                        .git_repo("vendor/google_shared/build/release")
                         .build()
 }

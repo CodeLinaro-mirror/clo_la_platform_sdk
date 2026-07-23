@@ -19,6 +19,7 @@ mod download_patches;
 mod finalize_module_sdks;
 mod finalize_platform_sdk;
 mod finalize_resources;
+mod format_patches;
 mod prepare_build_server;
 mod update_release_configs;
 
@@ -53,6 +54,10 @@ fn main() -> Result<()> {
         cli::Commands::DownloadPatches(args) => {
             let console = Console {};
             download_patches::run(&console, args.patch_dir, args.build_id, args.build_target)?;
+        }
+        cli::Commands::FormatPatches(args) => {
+            let ctx = Context::from(args.context);
+            format_patches::run(&ctx, args.patch_dir)?;
         }
     }
 

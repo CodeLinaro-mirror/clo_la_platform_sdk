@@ -74,6 +74,7 @@ pub enum Commands {
     UpdateReleaseConfigs(UpdateReleaseConfigsArgs),
     PrepareBuildServer(PrepareBuildServerArgs),
     DownloadPatches(DownloadPatchesArgs),
+    FormatPatches(FormatPatchesArgs),
 }
 
 #[derive(Args, Debug)]
@@ -120,6 +121,15 @@ pub struct DownloadPatchesArgs {
     // TODO: update the default_value once carbonite is running in CI
     #[arg(long, default_value = "finalize-release-configs")]
     pub build_target: BuildTarget,
+
+    #[arg(long)]
+    pub patch_dir: PathBuf,
+}
+
+#[derive(Args, Debug)]
+pub struct FormatPatchesArgs {
+    #[command(flatten)]
+    pub context: ContextArgs,
 
     #[arg(long)]
     pub patch_dir: PathBuf,

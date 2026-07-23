@@ -137,6 +137,68 @@ pub fn git_worktree_to_git_dir<P: AsRef<Path>>(ctx: &Context, project: P) -> Res
     Ok(())
 }
 
+/// Create patch files from commits in the range `ctx.branch ^goog/main`.
+///
+/// Will do nothing if `ctx.branch` does not exist in this git directory or if the range
+/// `ctx.branch ^goog/main` is empty.
+///
+/// Will create the `output_dir` directory if it does not exist.
+///
+/// Returns the number of patch files generated.
+pub fn git_format_patches<P: AsRef<Path>, Q: AsRef<Path>>(
+    ctx: &Context,
+    project: P,
+    output_dir: Q,
+) -> Result<usize, Error> {
+    let cwd = ctx.android_top.join(project);
+    check_is_inside_work_tree(ctx, &cwd)?;
+
+    // nothing to do if ctx.branch does not exist
+    let result = fork_and_exec(
+        &ctx.console,
+        &cwd,
+        &argv(ctx, &["rev-parse", "--verify", "--quiet", &ctx.branch]),
+        NO_INPUT,
+        NO_OUTPUT,
+    );
+    if result.is_err() {
+        return Ok(0);
+    }
+
+    // goog/main must exist, a missing goog/main is a hint that the Android tree setup is not what
+    // carbonite expects
+    fork_and_exec(
+        &ctx.console,
+        &cwd,
+        &argv(ctx, &["rev-parse", "--verify", "--quiet", "goog/main"]),
+        NO_INPUT,
+        NO_OUTPUT,
+    )
+    .map_err(|_| Error::BadArgument(format!("goog/main does not exist in {}", cwd.display())))?;
+
+    // git format-patch
+    let mut output = vec![];
+    fork_and_exec(
+        &ctx.console,
+        &cwd,
+        &argv(
+            ctx,
+            &[
+                "format-patch",
+                "--output-directory",
+                output_dir.as_ref().to_str().ok_or(Error::BadArgument(
+                    "failed to convert output_dir to &str".to_string(),
+                ))?,
+                &ctx.branch,
+                "^goog/main",
+            ],
+        ),
+        NO_INPUT,
+        Some(&mut output),
+    )?;
+    Ok(output.into_iter().filter(|&b| b == b'\n').count())
+}
+
 fn argv<'a>(ctx: &Context, args: &'a [&'a str]) -> Vec<&'a str> {
     let mut v = match ctx.mode {
         RunMode::Local => vec!["git"],
