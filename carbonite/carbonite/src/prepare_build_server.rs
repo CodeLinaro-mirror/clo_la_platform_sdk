@@ -20,21 +20,12 @@
 
 use anyhow::{Result, ensure};
 use carbonite_common::{Context, RunMode};
-use carbonite_patches::BUNDLED_PATCHES;
+use carbonite_patches::potentially_modified_projects;
 use carbonite_wrappers::git_worktree_to_git_dir;
-use std::collections::HashSet;
 
 pub fn run(ctx: &Context) -> Result<()> {
     ensure!(matches!(ctx.mode, RunMode::BuildServer(_)), "only run this command on build servers");
-    let mut modified_projects = HashSet::from([
-        "build/release",
-        "frameworks/base",
-        "packages/modules/SdkExtensions",
-        "prebuilts/sdk",
-        "vendor/google_shared/build/release",
-    ]);
-    modified_projects.extend(BUNDLED_PATCHES.iter().map(|x| x.project));
-    for project in modified_projects.into_iter() {
+    for project in potentially_modified_projects().into_iter() {
         git_worktree_to_git_dir(ctx, project)?;
     }
     Ok(())

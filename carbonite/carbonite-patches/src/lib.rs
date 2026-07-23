@@ -14,6 +14,8 @@
 
 //! Patch files applied by carbonite during finalization
 
+use std::collections::HashSet;
+
 /// When a PatchFile should be applied: always or only when finalizing a major SDK.
 #[derive(PartialEq)]
 pub enum WhenToApply {
@@ -46,6 +48,24 @@ pub const BUNDLED_PATCHES: [PatchFile; 1] = [PatchFile {
     project: "frameworks/base",
     when: WhenToApply::Always,
 }];
+
+/// The set of projects that carbonite potentially modifies. Needed when preparing the build server
+/// or when running git format-patch.
+///
+/// The implementation is a mix of a hard-coded list and the projects listed in BUNDLED_PATCHES. A
+/// more robust approach would be to leverage `repo` or by parsing .repo/manifests, but those are
+/// not guaranteed to exist on the build server.
+pub fn potentially_modified_projects() -> HashSet<&'static str> {
+    let mut projects = HashSet::from([
+        "build/release",
+        "frameworks/base",
+        "packages/modules/SdkExtensions",
+        "prebuilts/sdk",
+        "vendor/google_shared/build/release",
+    ]);
+    projects.extend(BUNDLED_PATCHES.iter().map(|x| x.project));
+    projects
+}
 
 const fn validate_patch(bytes: &'static [u8]) -> &'static [u8] {
     assert!(!contains_bytes(bytes, b"Change-Id:"), "Patch contains forbidden pattern 'Change-Id:'");
