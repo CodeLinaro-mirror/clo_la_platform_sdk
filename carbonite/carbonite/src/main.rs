@@ -15,6 +15,7 @@
 //! CLI to finalize Android APIs
 
 mod cli;
+mod download_patches;
 mod finalize_module_sdks;
 mod finalize_platform_sdk;
 mod finalize_resources;
@@ -22,7 +23,7 @@ mod prepare_build_server;
 mod update_release_configs;
 
 use anyhow::Result;
-use carbonite_common::Context;
+use carbonite_common::{Console, Context};
 use clap::Parser;
 
 fn main() -> Result<()> {
@@ -48,6 +49,10 @@ fn main() -> Result<()> {
         cli::Commands::PrepareBuildServer(args) => {
             let ctx = Context::from(args.context);
             prepare_build_server::run(&ctx)?;
+        }
+        cli::Commands::DownloadPatches(args) => {
+            let console = Console {};
+            download_patches::run(&console, args.patch_dir, args.build_id, args.build_target)?;
         }
     }
 

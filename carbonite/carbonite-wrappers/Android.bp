@@ -27,6 +27,7 @@ rust_defaults {
     rustlibs: [
         "libcarbonite_common",
         "libregex",
+        "libtempfile",
     ],
 }
 
@@ -42,7 +43,6 @@ rust_test_host {
     defaults: ["libcarbonite_wrappers_defaults"],
     rustlibs: [
         "libcarbonite_testing",
-        "libtempfile",
     ],
     required: [
         "unpack-module-sdks",

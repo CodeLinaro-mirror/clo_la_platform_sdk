@@ -26,6 +26,8 @@ pub fn run(ctx: &Context) -> Result<()> {
     Finalized as part of Android {}.
     Artifacts imported from {}.
 
+    RESOURCES_FINALIZATION
+
     Bug: {}
     Test: N/A
     Flag: NONE platform SDK finalization
