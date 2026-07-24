@@ -94,10 +94,10 @@ pub fn git_reset_and_clean<P: AsRef<Path>>(ctx: &Context, project: P) -> Result<
 }
 
 /// Apply one or more patches in a git project. Will create and switch to `ctx.branch` if needed.
-pub fn git_apply_patches<P: AsRef<Path>, R: Read + Copy>(
+pub fn git_apply_patch<P: AsRef<Path>, R: Read + Copy>(
     ctx: &Context,
     project: P,
-    patches: R,
+    patch: R,
 ) -> Result<(), Error> {
     let cwd = ctx.android_top.join(project);
     check_is_inside_work_tree(ctx, &cwd)?;
@@ -107,7 +107,7 @@ pub fn git_apply_patches<P: AsRef<Path>, R: Read + Copy>(
         &ctx.console,
         &cwd,
         &argv(ctx, &["am", "--whitespace=nowarn"]),
-        Some(patches),
+        Some(patch),
         NO_OUTPUT,
     )?;
 
@@ -338,7 +338,7 @@ mod tests {
     }
 
     #[test]
-    fn test_git_apply_patches() {
+    fn test_git_apply_patch() {
         // setup git dir
         let root = tempfile::tempdir().unwrap();
         let ctx = dummy_context(root.path());
@@ -356,7 +356,7 @@ mod tests {
         .unwrap();
 
         // apply patches
-        let patches = r#"
+        let patch_a = r#"
 From bcbcd39382c390a4c4986da66ca891f0ab4bf883 Mon Sep 17 00:00:00 2001
 From: Foo Bar <foo@bar.com>
 Date: Wed, 8 Jul 2026 08:05:45 +0000
@@ -377,7 +377,9 @@ index b6fc4c620b6..d84012fbd84 100644
 \ No newline at end of file
 --
 1.0
+        "#;
 
+        let patch_b = r#"
 From 191fdbdd66ab9a0c2d8623e9986a79916d9e9748 Mon Sep 17 00:00:00 2001
 From: Foo Bar <foo@bar.com>
 Date: Wed, 8 Jul 2026 08:06:00 +0000
@@ -399,7 +401,8 @@ index 00000000000..3e5126c4e76
 --
 1.0
         "#;
-        git_apply_patches(&ctx, root.path(), patches.as_bytes()).unwrap();
+        git_apply_patch(&ctx, root.path(), patch_a.as_bytes()).unwrap();
+        git_apply_patch(&ctx, root.path(), patch_b.as_bytes()).unwrap();
 
         // verify results
         let mut output = vec![];
