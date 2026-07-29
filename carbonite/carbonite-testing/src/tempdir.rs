@@ -129,6 +129,7 @@ impl TemporaryFileSystemBuilder {
             git(&path_str, &["init"])?;
             git(&path_str, &["add", "."])?;
             git(&path_str, &["commit", "-m", "Initial commit"])?;
+            git(&path_str, &["tag", "goog/main"])?;
         }
 
         Ok(TemporaryFileSystem { root: self.root, files })

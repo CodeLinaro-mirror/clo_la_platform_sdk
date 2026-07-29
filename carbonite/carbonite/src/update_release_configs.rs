@@ -18,7 +18,7 @@ use anyhow::Result;
 use carbonite_common::{Context, ReleaseConfig};
 use carbonite_patches::{BUNDLED_PATCHES, WhenToApply};
 use carbonite_wrappers::{
-    gen_sdk, git_apply_patches, git_commit, git_commit_format, set_build_flags, soong,
+    gen_sdk, git_apply_patch, git_commit, git_commit_format, set_build_flags, soong,
 };
 
 pub fn run(ctx: &Context) -> Result<()> {
@@ -26,7 +26,7 @@ pub fn run(ctx: &Context) -> Result<()> {
     for patch in BUNDLED_PATCHES.iter().filter(|patch| {
         if ctx.api_level.is_major() { true } else { patch.when != WhenToApply::OnlyMajor }
     }) {
-        git_apply_patches(ctx, patch.project, patch.contents)?;
+        git_apply_patch(ctx, patch.project, patch.contents)?;
     }
 
     // update SdkExtensions database (must be done in conjunction with updating

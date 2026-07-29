@@ -37,7 +37,7 @@ pub use build_server::{fetch_artifact, latest_successful_build};
 pub use finalize_res::finalize_res;
 pub use gen_sdk::gen_sdk;
 pub use git::{
-    git_apply_patches, git_commit, git_reset_and_clean, git_worktree_to_git_dir,
+    git_apply_patch, git_commit, git_format_patches, git_reset_and_clean, git_worktree_to_git_dir,
     strip_common_indentation,
 };
 pub use soong::soong;
